@@ -1,4 +1,25 @@
 # Changelog
 
+## 0.1.0 (2026-12-02)
+
+
+### Features
+
+* add ECMA-402 keywords, supportedValuesOf, formatToParts, range, unit, and BigInt APIs ([6a1d52f](https://github.com/Lemon4ksan/goose-icu/commit/6a1d52f57c096967aecb28b78e61a2c382673231))
+* initial goose-icu bindings for system ICU and ECMA-402 ([9426823](https://github.com/Lemon4ksan/goose-icu/commit/9426823b915b995df9271a103b93dbf689febd23))
+
+
+### Bug Fixes
+
+* **build:** drop -Werror and linker flags from icu.build for Clang ([3c396f2](https://github.com/Lemon4ksan/goose-icu/commit/3c396f2636842f5f00d9cd4a6b1afcc729769ccc))
+* enable Collator normalization, explicit halfExpand, SignDisplay.Negative, yearName, and ECMA-402 supportedValuesOf filters ([957baea](https://github.com/Lemon4ksan/goose-icu/commit/957baea9cef33da3db701672762d976c02102cc8))
+
+
+### Miscellaneous Chores
+
+* fix macOS DisplayNames test, add pre-commit/PR gate, and prepare v0.1.0 ([f3a8764](https://github.com/Lemon4ksan/goose-icu/commit/f3a87646db1a0ef332394c20b41c78f1ad9fd6fd))
+
+## Changelog
+
 All notable changes to `goose-icu` are documented in this file.
 Releases are managed automatically by `release-please`.
