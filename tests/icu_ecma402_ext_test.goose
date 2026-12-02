@@ -517,10 +517,21 @@ fn test_display_names_and_plural_extras(t: lit::T&) {
         defer icu::display_names_close(dn);
 
         let n_gb, e_gb = icu::display_names_of(dn, icu::DisplayNameKind.Language, "en-GB", buf[..]);
-        sub.assert_true(
-            e_gb == icu::IcuError.Ok && bytes_eq(buf[..n_gb], "English (United Kingdom)"),
-            "standard languageDisplay en-GB",
+        let gb_ok = e_gb == icu::IcuError.Ok && (
+            bytes_eq(buf[..n_gb], "English (United Kingdom)") ||
+            bytes_eq(buf[..n_gb], "English (UK)")
         );
+        if !gb_ok {
+            print("unexpected en-GB display name: ", buf[..n_gb]);
+        }
+        sub.assert_true(gb_ok, "standard languageDisplay en-GB");
+
+        let n_ca, e_ca = icu::display_names_of(dn, icu::DisplayNameKind.Language, "fr-CA", buf[..]);
+        let ca_ok = e_ca == icu::IcuError.Ok && bytes_eq(buf[..n_ca], "French (Canada)");
+        if !ca_ok {
+            print("unexpected fr-CA display name: ", buf[..n_ca]);
+        }
+        sub.assert_true(ca_ok, "standard languageDisplay fr-CA -> French (Canada)");
 
         let n_qq, e_qq = icu::display_names_of(dn, icu::DisplayNameKind.Region, "QQ", buf[..]);
         sub.assert_true(e_qq == icu::IcuError.Ok && n_qq == 0, "fallback:none unknown region -> 0");

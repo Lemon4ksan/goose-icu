@@ -24,6 +24,14 @@ workflows for `goose-icu`.
 - Python 3.10+ for `tools/licensing.py`.
 - `just` (optional) for running recipes from [`justfile`](justfile).
 
+## Local pre-commit hook
+
+Enable the repository pre-commit hook once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
 ## Verification checklist
 
 ```bash

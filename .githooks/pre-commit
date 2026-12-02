@@ -1,0 +1,89 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lemon4ksan
+
+# .githooks/pre-commit
+# Format, license, C11 shim, typecheck, smell, and G-CRAP gate for goose-icu.
+
+if [ -f ".git/MERGE_HEAD" ]; then
+    echo "[pre-commit] ERROR: Merge commits are prohibited. Use rebase or fast-forward."
+    exit 1
+fi
+
+PYTHON_BIN="python"
+if ! command -v python >/dev/null 2>&1; then
+    PYTHON_BIN="python3"
+fi
+
+if command -v "$PYTHON_BIN" >/dev/null 2>&1 && [ -f "tools/licensing.py" ]; then
+    echo "[pre-commit] Checking Apache-2.0 SPDX headers..."
+    if ! "$PYTHON_BIN" tools/licensing.py --check; then
+        exit 1
+    fi
+fi
+
+STAGED_C=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^shim/.*\.c$' || true)
+if [ -n "$STAGED_C" ]; then
+    CC_BIN="${GOOSE_CC:-gcc}"
+    if ! command -v "$CC_BIN" >/dev/null 2>&1; then
+        CC_BIN="clang"
+    fi
+    if command -v "$CC_BIN" >/dev/null 2>&1; then
+        echo "[pre-commit] Compiling staged C11 shims with $CC_BIN..."
+        TMP_OBJ="${TMPDIR:-/tmp}/goose_icu_precommit.o"
+        for f in $STAGED_C; do
+            if [ -f "$f" ]; then
+                if ! "$CC_BIN" -std=c11 -O2 -Wall -Wextra -Werror -c "$f" -o "$TMP_OBJ"; then
+                    rm -f "$TMP_OBJ"
+                    exit 1
+                fi
+            fi
+        done
+        rm -f "$TMP_OBJ"
+    fi
+fi
+
+STAGED_GOOSE=$(git diff --cached --name-only --diff-filter=ACM | grep '\.goose$' || true)
+if [ -z "$STAGED_GOOSE" ]; then
+    exit 0
+fi
+
+echo "[pre-commit] Checking formatting on staged .goose files..."
+for f in $STAGED_GOOSE; do
+    if [ -f "$f" ]; then
+        if ! goose format --check "$f" >/dev/null 2>&1; then
+            echo "[pre-commit] ERROR: Formatting check failed for $f (run: goose format $f)"
+            exit 1
+        fi
+    fi
+done
+
+echo "[pre-commit] Typechecking icu.goose and staged .goose files..."
+if ! goose check icu.goose; then
+    exit 1
+fi
+
+for f in $STAGED_GOOSE; do
+    case "$f" in
+        tests/*.goose|examples/*.goose)
+            if [ -f "$f" ] && ! goose check "$f"; then
+                exit 1
+            fi
+            ;;
+    esac
+done
+
+if command -v goose-lit >/dev/null 2>&1; then
+    echo "[pre-commit] Running goose-lit smells and G-CRAP gate..."
+    if ! goose-lit sloc . --smells --include-tests >/dev/null 2>&1; then
+        goose-lit sloc . --smells --include-tests
+        exit 1
+    fi
+    if ! goose-lit crap . --threshold 25.0 >/dev/null 2>&1; then
+        goose-lit crap . --threshold 25.0
+        exit 1
+    fi
+fi
+
+echo "[pre-commit] All checks passed."
+exit 0
