@@ -109,3 +109,77 @@ fn locale_parts(tag: const u8[:]) -> LocaleParts, IcuError {
 
     return parts, IcuError.Ok;
 }
+
+// Strictly validates and canonicalizes a BCP-47 language tag (rejects '_' and
+// duplicate variants) into `dst`.
+//
+// Example:
+//   tag = "art-lojban" -> dst[..3] = "jbo", returns (3, IcuError.Ok)
+fn locale_to_language_tag(tag: const u8[:], dst: u8[:]) -> i64, IcuError {
+    var out_len: i64 = 0;
+    let rc = native_locale_to_language_tag(tag, dst, out_len);
+    return out_len, error_from_code(rc);
+}
+
+// Reads a `-u-` Unicode extension keyword value (for example "ca", "co", "hc",
+// "kf", "kn", "nu", "fw") in canonical Unicode locale type form into `dst`.
+// Returns `(0, IcuError.Ok)` when the keyword is not present on `locale`.
+//
+// Example:
+//   locale = "en-US-u-ca-gregory", key = "ca" -> dst[..7] = "gregory"
+fn locale_get_keyword(locale: const u8[:], key: const u8[:], dst: u8[:]) -> i64, IcuError {
+    var out_len: i64 = 0;
+    let rc = native_locale_get_keyword(locale, key, dst, out_len);
+    return out_len, error_from_code(rc);
+}
+
+// Sets (or removes when `val` is empty) a `-u-` Unicode extension keyword on
+// `locale` and writes the resulting BCP-47 tag into `dst`.
+//
+// Example:
+//   locale = "en-US", key = "ca", val = "hebrew" -> "en-US-u-ca-hebrew"
+fn locale_set_keyword(
+    locale: const u8[:],
+    key:    const u8[:],
+    val:    const u8[:],
+    dst:    u8[:],
+) -> i64, IcuError {
+    var out_len: i64 = 0;
+    let rc = native_locale_set_keyword(locale, key, val, dst, out_len);
+    return out_len, error_from_code(rc);
+}
+
+// Writes sorted, newline-delimited canonical calendar IDs into `dst`.
+fn supported_calendars(dst: u8[:]) -> i64, IcuError {
+    var out_len: i64 = 0;
+    let rc = native_supported_calendars(dst, out_len);
+    return out_len, error_from_code(rc);
+}
+
+// Writes sorted, newline-delimited canonical collation IDs into `dst`.
+fn supported_collations(dst: u8[:]) -> i64, IcuError {
+    var out_len: i64 = 0;
+    let rc = native_supported_collations(dst, out_len);
+    return out_len, error_from_code(rc);
+}
+
+// Writes sorted, newline-delimited active ISO-4217 currency codes into `dst`.
+fn supported_currencies(dst: u8[:]) -> i64, IcuError {
+    var out_len: i64 = 0;
+    let rc = native_supported_currencies(dst, out_len);
+    return out_len, error_from_code(rc);
+}
+
+// Writes sorted, newline-delimited non-algorithmic numbering system IDs into `dst`.
+fn supported_numbering_systems(dst: u8[:]) -> i64, IcuError {
+    var out_len: i64 = 0;
+    let rc = native_supported_numbering_systems(dst, out_len);
+    return out_len, error_from_code(rc);
+}
+
+// Writes sorted, newline-delimited canonical IANA time zone IDs into `dst`.
+fn supported_time_zones(dst: u8[:]) -> i64, IcuError {
+    var out_len: i64 = 0;
+    let rc = native_supported_time_zones(dst, out_len);
+    return out_len, error_from_code(rc);
+}

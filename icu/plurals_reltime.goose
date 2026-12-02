@@ -54,6 +54,52 @@ fn plural_rules_select_name(pr: PluralRules, value: f64) -> const u8[:], IcuErro
     return plural_category_name(cat), IcuError.Ok;
 }
 
+// Writes newline-delimited plural category names supported by `pr` in canonical
+// CLDR order ("zero", "one", "two", "few", "many", "other") into `dst`.
+fn plural_categories(pr: PluralRules, dst: u8[:]) -> i64, IcuError {
+    var out_len: i64 = 0;
+    let rc = native_plural_rules_categories(pr.handle, dst, out_len);
+    return out_len, error_from_code(rc);
+}
+
+// Selects the CLDR plural category for `value` formatted with `nf` (so options
+// such as `min_fraction_digits` and compact notation affect the category).
+fn plural_select_formatted(
+    pr:    PluralRules,
+    nf:    NumberFormat,
+    value: f64,
+) -> PluralCategory, IcuError {
+    var cat: i32 = 5;
+    let rc = native_plural_rules_select_formatted(pr.handle, nf.handle, value, cat);
+    return plural_category_from_code(cat), error_from_code(rc);
+}
+
+// Selects the CLDR plural category for an ASCII decimal string formatted with `nf`.
+fn plural_select_formatted_decimal(
+    pr:            PluralRules,
+    nf:            NumberFormat,
+    ascii_decimal: const u8[:],
+) -> PluralCategory, IcuError {
+    var cat: i32 = 5;
+    let rc = native_plural_rules_select_formatted_decimal(
+        pr.handle, nf.handle, ascii_decimal, cat,
+    );
+    return plural_category_from_code(cat), error_from_code(rc);
+}
+
+// Selects the CLDR plural category for the range `[start, end]`, optionally
+// formatted with `nf` (pass `NumberFormat { handle: 0 }` for raw values).
+fn plural_select_range(
+    pr:    PluralRules,
+    nf:    NumberFormat,
+    start: f64,
+    end:   f64,
+) -> PluralCategory, IcuError {
+    var cat: i32 = 5;
+    let rc = native_plural_rules_select_range(pr.handle, nf.handle, start, end, cat);
+    return plural_category_from_code(cat), error_from_code(rc);
+}
+
 // ---- RelativeTimeFormat ----------------------------------------------------
 
 fn relative_time_style_code(s: RelativeTimeStyle) -> i32 {
@@ -111,4 +157,22 @@ fn relative_time_format(
     var out_len: i64 = 0;
     let rc = native_relative_time_format(rf.handle, value, relative_time_unit_code(unit), dst, out_len);
     return out_len, error_from_code(rc);
+}
+
+// Formats a relative time delta into UTF-8 text and `FormatPart` spans.
+// Number sub-parts have `source == PART_SOURCE_START` (indicating an attached
+// unit in ECMA-402); literal spans have `source == PART_SOURCE_SHARED`.
+fn reltime_format_to_parts(
+    rf:    RelativeTimeFormat,
+    value: f64,
+    unit:  RelativeTimeUnit,
+    dst:   u8[:],
+    parts: FormatPart[:],
+) -> i64, i64, IcuError {
+    var text_len:  i64 = 0;
+    var parts_len: i64 = 0;
+    let rc = native_relative_time_format_to_parts(
+        rf.handle, value, relative_time_unit_code(unit), dst, text_len, parts, parts_len,
+    );
+    return text_len, parts_len, error_from_code(rc);
 }

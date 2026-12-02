@@ -166,6 +166,24 @@ static void icu_do_init(void) {
     ICU_LOAD_UC(uloc_getScript, "uloc_getScript");
     ICU_LOAD_UC(uloc_getCountry, "uloc_getCountry");
     ICU_LOAD_UC(uloc_getVariant, "uloc_getVariant");
+    ICU_LOAD_UC(uloc_getKeywordValue, "uloc_getKeywordValue");
+    ICU_LOAD_UC(uloc_setKeywordValue, "uloc_setKeywordValue");
+    ICU_LOAD_UC(uloc_toLegacyKey, "uloc_toLegacyKey");
+    ICU_LOAD_UC(uloc_toLegacyType, "uloc_toLegacyType");
+    ICU_LOAD_UC(uloc_toUnicodeLocaleKey, "uloc_toUnicodeLocaleKey");
+    ICU_LOAD_UC(uloc_toUnicodeLocaleType, "uloc_toUnicodeLocaleType");
+
+    ICU_LOAD_UC(uenum_next, "uenum_next");
+    ICU_LOAD_UC(uenum_close, "uenum_close");
+    ICU_LOAD_I18N(ucal_getKeywordValuesForLocale, "ucal_getKeywordValuesForLocale");
+    ICU_LOAD_I18N(ucol_getKeywordValues, "ucol_getKeywordValues");
+    ICU_LOAD_UC(ucurr_openISOCurrencies, "ucurr_openISOCurrencies");
+    ICU_LOAD_I18N(unumsys_openAvailableNames, "unumsys_openAvailableNames");
+    ICU_LOAD_I18N(unumsys_openByName, "unumsys_openByName");
+    ICU_LOAD_I18N(unumsys_isAlgorithmic, "unumsys_isAlgorithmic");
+    ICU_LOAD_I18N(unumsys_close, "unumsys_close");
+    ICU_LOAD_I18N(ucal_openTimeZones, "ucal_openTimeZones");
+    ICU_LOAD_I18N(ucal_openTimeZoneIDEnumeration, "ucal_openTimeZoneIDEnumeration");
 
     ICU_LOAD_I18N(ucol_open, "ucol_open");
     ICU_LOAD_I18N(ucol_close, "ucol_close");
@@ -177,16 +195,48 @@ static void icu_do_init(void) {
     ICU_LOAD_I18N(unumf_openResult, "unumf_openResult");
     ICU_LOAD_I18N(unumf_formatDouble, "unumf_formatDouble");
     ICU_LOAD_I18N(unumf_formatInt, "unumf_formatInt");
+    ICU_LOAD_I18N(unumf_formatDecimal, "unumf_formatDecimal");
     ICU_LOAD_I18N(unumf_resultToString, "unumf_resultToString");
+    ICU_LOAD_I18N(unumf_resultAsValue, "unumf_resultAsValue");
     ICU_LOAD_I18N(unumf_closeResult, "unumf_closeResult");
     ICU_LOAD_I18N(unumf_close, "unumf_close");
+
+    ICU_LOAD_I18N(unumrf_open, "unumrf_openForSkeletonWithCollapseAndIdentityFallback");
+    ICU_LOAD_I18N(unumrf_openResult, "unumrf_openResult");
+    ICU_LOAD_I18N(unumrf_formatDoubleRange, "unumrf_formatDoubleRange");
+    ICU_LOAD_I18N(unumrf_formatDecimalRange, "unumrf_formatDecimalRange");
+    ICU_LOAD_I18N(unumrf_resultAsValue, "unumrf_resultAsValue");
+    ICU_LOAD_I18N(unumrf_closeResult, "unumrf_closeResult");
+    ICU_LOAD_I18N(unumrf_close, "unumrf_close");
+
+    ICU_LOAD_I18N(ucfpos_open, "ucfpos_open");
+    ICU_LOAD_I18N(ucfpos_close, "ucfpos_close");
+    ICU_LOAD_I18N(ucfpos_getCategory, "ucfpos_getCategory");
+    ICU_LOAD_I18N(ucfpos_getField, "ucfpos_getField");
+    ICU_LOAD_I18N(ucfpos_getIndexes, "ucfpos_getIndexes");
+    ICU_LOAD_I18N(ufmtval_getString, "ufmtval_getString");
+    ICU_LOAD_I18N(ufmtval_nextPosition, "ufmtval_nextPosition");
 
     ICU_LOAD_I18N(udat_open, "udat_open");
     ICU_LOAD_I18N(udat_close, "udat_close");
     ICU_LOAD_I18N(udat_format, "udat_format");
+    ICU_LOAD_I18N(udat_formatForFields, "udat_formatForFields");
+    ICU_LOAD_I18N(udat_toPattern, "udat_toPattern");
+    ICU_LOAD_I18N(ufieldpositer_open, "ufieldpositer_open");
+    ICU_LOAD_I18N(ufieldpositer_close, "ufieldpositer_close");
+    ICU_LOAD_I18N(ufieldpositer_next, "ufieldpositer_next");
     ICU_LOAD_I18N(udatpg_open, "udatpg_open");
     ICU_LOAD_I18N(udatpg_getBestPattern, "udatpg_getBestPattern");
+    ICU_LOAD_I18N(udatpg_getSkeleton, "udatpg_getSkeleton");
+    ICU_LOAD_I18N(udatpg_getFieldDisplayName, "udatpg_getFieldDisplayName");
     ICU_LOAD_I18N(udatpg_close, "udatpg_close");
+
+    ICU_LOAD_I18N(udtitvfmt_open, "udtitvfmt_open");
+    ICU_LOAD_I18N(udtitvfmt_close, "udtitvfmt_close");
+    ICU_LOAD_I18N(udtitvfmt_openResult, "udtitvfmt_openResult");
+    ICU_LOAD_I18N(udtitvfmt_closeResult, "udtitvfmt_closeResult");
+    ICU_LOAD_I18N(udtitvfmt_formatToResult, "udtitvfmt_formatToResult");
+    ICU_LOAD_I18N(udtitvfmt_resultAsValue, "udtitvfmt_resultAsValue");
 
     ICU_LOAD_I18N(ucal_getDefaultTimeZone, "ucal_getDefaultTimeZone");
     ICU_LOAD_I18N(ucal_getCanonicalTimeZoneID, "ucal_getCanonicalTimeZoneID");
@@ -198,23 +248,37 @@ static void icu_do_init(void) {
     ICU_LOAD_I18N(uplrules_openForType, "uplrules_openForType");
     ICU_LOAD_I18N(uplrules_close, "uplrules_close");
     ICU_LOAD_I18N(uplrules_select, "uplrules_select");
+    ICU_LOAD_I18N(uplrules_selectFormatted, "uplrules_selectFormatted");
+    ICU_LOAD_I18N(uplrules_selectForRange, "uplrules_selectForRange");
+    ICU_LOAD_I18N(uplrules_getKeywords, "uplrules_getKeywords");
 
     ICU_LOAD_I18N(ureldatefmt_open, "ureldatefmt_open");
     ICU_LOAD_I18N(ureldatefmt_close, "ureldatefmt_close");
     ICU_LOAD_I18N(ureldatefmt_format, "ureldatefmt_format");
     ICU_LOAD_I18N(ureldatefmt_formatNumeric, "ureldatefmt_formatNumeric");
+    ICU_LOAD_I18N(ureldatefmt_openResult, "ureldatefmt_openResult");
+    ICU_LOAD_I18N(ureldatefmt_closeResult, "ureldatefmt_closeResult");
+    ICU_LOAD_I18N(ureldatefmt_formatToResult, "ureldatefmt_formatToResult");
+    ICU_LOAD_I18N(ureldatefmt_formatNumericToResult, "ureldatefmt_formatNumericToResult");
+    ICU_LOAD_I18N(ureldatefmt_resultAsValue, "ureldatefmt_resultAsValue");
 
     ICU_LOAD_I18N(ulistfmt_openForType, "ulistfmt_openForType");
     ICU_LOAD_I18N(ulistfmt_open, "ulistfmt_open");
     ICU_LOAD_I18N(ulistfmt_close, "ulistfmt_close");
     ICU_LOAD_I18N(ulistfmt_format, "ulistfmt_format");
+    ICU_LOAD_I18N(ulistfmt_openResult, "ulistfmt_openResult");
+    ICU_LOAD_I18N(ulistfmt_closeResult, "ulistfmt_closeResult");
+    ICU_LOAD_I18N(ulistfmt_formatStringsToResult, "ulistfmt_formatStringsToResult");
+    ICU_LOAD_I18N(ulistfmt_resultAsValue, "ulistfmt_resultAsValue");
 
     ICU_LOAD_UC(uldn_open, "uldn_open");
+    ICU_LOAD_UC(uldn_openForContext, "uldn_openForContext");
     ICU_LOAD_UC(uldn_close, "uldn_close");
     ICU_LOAD_UC(uldn_languageDisplayName, "uldn_languageDisplayName");
     ICU_LOAD_UC(uldn_regionDisplayName, "uldn_regionDisplayName");
     ICU_LOAD_UC(uldn_scriptDisplayName, "uldn_scriptDisplayName");
     ICU_LOAD_UC(uldn_localeDisplayName, "uldn_localeDisplayName");
+    ICU_LOAD_UC(uldn_keyValueDisplayName, "uldn_keyValueDisplayName");
     ICU_LOAD_UC(ucurr_getName, "ucurr_getName");
 
     ICU_LOAD_UC(ubrk_open, "ubrk_open");
@@ -370,6 +434,16 @@ int icu_internal_i64s_ro_valid(IcuI64sRo s) {
     return 1;
 }
 
+int icu_internal_parts_rw_valid(IcuFormatPartsRw s) {
+    if (s.len < 0) {
+        return 0;
+    }
+    if (s.len > 0 && s.data == NULL) {
+        return 0;
+    }
+    return 1;
+}
+
 int32_t icu_internal_copy_utf8(
     const char *src, int64_t src_len, IcuBytesRw dst, int64_t *out_len) {
     if (out_len == NULL || !icu_internal_bytes_rw_valid(dst) || src_len < 0) {
@@ -391,8 +465,8 @@ static int is_ascii_alnum(uint8_t c) {
            (c >= 'a' && c <= 'z');
 }
 
-int32_t icu_internal_parse_locale(
-    IcuBytesRo tag, char *out_loc, size_t cap, int allow_empty) {
+static int icu_parse_locale_impl(
+    IcuBytesRo tag, char *out_loc, size_t cap, int allow_empty, int strict_bcp47) {
     const IcuApi *api = icu_internal_api();
     if (!api->loaded || api->uloc_forLanguageTag == NULL) {
         return ICU_ERR_UNAVAILABLE;
@@ -425,7 +499,7 @@ int32_t icu_internal_parse_locale(
         uint8_t c = tag.data[i];
         if (is_ascii_alnum(c) || c == '-') {
             normalized[i] = (char)c;
-        } else if (c == '_') {
+        } else if (c == '_' && !strict_bcp47) {
             normalized[i] = '-';
         } else {
             return ICU_ERR_INVALID_ARG;
@@ -442,6 +516,11 @@ int32_t icu_internal_parse_locale(
     }
     out_loc[n] = '\0';
     return ICU_ERR_OK;
+}
+
+int32_t icu_internal_parse_locale(
+    IcuBytesRo tag, char *out_loc, size_t cap, int allow_empty) {
+    return icu_parse_locale_impl(tag, out_loc, cap, allow_empty, 0);
 }
 
 // Strict UTF-8 -> UTF-16 decoder (replacing invalid sequences with U+FFFD)
@@ -624,6 +703,41 @@ int32_t icu_internal_u16_to_utf8_dst(
     return ICU_ERR_OK;
 }
 
+int32_t icu_internal_u16_to_utf8_map(
+    const UChar *src, int32_t src_len, uint32_t **out_map, int64_t *out_utf8_len) {
+    if (out_map == NULL || out_utf8_len == NULL || src_len < 0) {
+        return ICU_ERR_INVALID_ARG;
+    }
+    if (src_len > 0 && src == NULL) {
+        return ICU_ERR_INVALID_ARG;
+    }
+    uint32_t *map = (uint32_t *)malloc((size_t)(src_len + 1) * sizeof(uint32_t));
+    if (map == NULL) {
+        return ICU_ERR_INTERNAL;
+    }
+    int64_t pos = 0;
+    for (int32_t i = 0; i < src_len; i++) {
+        map[i]     = (uint32_t)pos;
+        uint32_t c = src[i];
+        if (c < 0x80u) {
+            pos += 1;
+        } else if (c < 0x800u) {
+            pos += 2;
+        } else if (c >= 0xD800u && c <= 0xDBFFu && i + 1 < src_len &&
+                   src[i + 1] >= 0xDC00u && src[i + 1] <= 0xDFFFu) {
+            map[i + 1] = (uint32_t)pos;
+            pos += 4;
+            i++;
+        } else {
+            pos += 3;
+        }
+    }
+    map[src_len]  = (uint32_t)pos;
+    *out_map      = map;
+    *out_utf8_len = pos;
+    return ICU_ERR_OK;
+}
+
 // ============================================================================
 // 1. Runtime & Locale metadata exports
 // ============================================================================
@@ -681,14 +795,61 @@ int32_t icu_bridge_default_time_zone(IcuBytesRw dst, int64_t *out_len) {
     return icu_internal_u16_to_utf8_dst(tz_u16, n, dst, out_len);
 }
 
+// Applies CLDR multi-territory alias replacement when ICU leaves deprecated
+// region codes (e.g. "-SU" -> "-RU" / language-matched successor per UTS #35).
+static void icu_fixup_bcp47_region_aliases(const IcuApi *api, char *bcp47, size_t cap) {
+    char *p = strstr(bcp47, "-SU");
+    if (p == NULL) {
+        return;
+    }
+    char after = p[3];
+    if (after != '\0' && after != '-') {
+        return;
+    }
+    const char *repl = "RU";
+    if (api->uloc_addLikelySubtags != NULL && api->uloc_getCountry != NULL) {
+        char base[ICU_MAX_LOCALE_BYTES];
+        size_t prefix_len = (size_t)(p - bcp47);
+        if (prefix_len > 0 && prefix_len < sizeof(base)) {
+            memcpy(base, bcp47, prefix_len);
+            base[prefix_len] = '\0';
+            char       likely[ICU_MAX_LOCALE_BYTES];
+            char       ctry[16];
+            UErrorCode ec = ICU_U_ZERO_ERROR;
+            int32_t    ln = api->uloc_addLikelySubtags(base, likely, (int32_t)(sizeof(likely) - 1), &ec);
+            if (ICU_U_SUCCESS(ec) && ln > 0 && (size_t)ln < sizeof(likely)) {
+                likely[ln] = '\0';
+                ec = ICU_U_ZERO_ERROR;
+                int32_t cn = api->uloc_getCountry(likely, ctry, (int32_t)(sizeof(ctry) - 1), &ec);
+                if (ICU_U_SUCCESS(ec) && cn == 2) {
+                    ctry[2] = '\0';
+                    static const char *const k_su[] = {
+                        "RU", "AM", "AZ", "BY", "EE", "GE", "KZ",
+                        "KG", "LV", "LT", "MD", "TJ", "TM", "UA", "UZ"
+                    };
+                    for (size_t i = 0; i < sizeof(k_su) / sizeof(k_su[0]); i++) {
+                        if (strcmp(ctry, k_su[i]) == 0) {
+                            repl = k_su[i];
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    (void)cap;
+    p[1] = repl[0];
+    p[2] = repl[1];
+}
+
 static int32_t icu_locale_transform(
-    IcuBytesRo tag, int mode, IcuBytesRw dst, int64_t *out_len) {
+    IcuBytesRo tag, int mode, int strict_bcp47, IcuBytesRw dst, int64_t *out_len) {
     const IcuApi *api = icu_internal_api();
     if (!api->loaded || api->uloc_toLanguageTag == NULL) {
         return ICU_ERR_UNAVAILABLE;
     }
     char    loc[ICU_MAX_LOCALE_BYTES];
-    int32_t err = icu_internal_parse_locale(tag, loc, sizeof(loc), 0);
+    int32_t err = icu_parse_locale_impl(tag, loc, sizeof(loc), 0, strict_bcp47);
     if (err != ICU_ERR_OK) {
         return err;
     }
@@ -720,7 +881,174 @@ static int32_t icu_locale_transform(
 
     char bcp47[ICU_MAX_LOCALE_BYTES];
     ec = ICU_U_ZERO_ERROR;
-    int32_t m = api->uloc_toLanguageTag(mid, bcp47, (int32_t)(sizeof(bcp47) - 1), 0, &ec);
+    int32_t m = api->uloc_toLanguageTag(
+        mid, bcp47, (int32_t)(sizeof(bcp47) - 1), strict_bcp47 ? 1 : 0, &ec);
+    if (ICU_U_FAILURE(ec) || m < 0 || (size_t)m >= sizeof(bcp47)) {
+        return strict_bcp47 ? ICU_ERR_INVALID_ARG : ICU_ERR_INTERNAL;
+    }
+    bcp47[m] = '\0';
+    if (mode == 0) {
+        icu_fixup_bcp47_region_aliases(api, bcp47, sizeof(bcp47));
+    }
+    return icu_internal_copy_utf8(bcp47, (int64_t)strlen(bcp47), dst, out_len);
+}
+
+int32_t icu_bridge_canonicalize_locale(IcuBytesRo tag, IcuBytesRw dst, int64_t *out_len) {
+    return icu_locale_transform(tag, 0, 0, dst, out_len);
+}
+
+int32_t icu_bridge_locale_to_language_tag(IcuBytesRo tag, IcuBytesRw dst, int64_t *out_len) {
+    return icu_locale_transform(tag, 0, 1, dst, out_len);
+}
+
+int32_t icu_bridge_likely_subtags(IcuBytesRo tag, IcuBytesRw dst, int64_t *out_len) {
+    return icu_locale_transform(tag, 1, 0, dst, out_len);
+}
+
+int32_t icu_bridge_minimize_subtags(IcuBytesRo tag, IcuBytesRw dst, int64_t *out_len) {
+    return icu_locale_transform(tag, 2, 0, dst, out_len);
+}
+
+static int icu_copy_ascii_token(IcuBytesRo src, char *dst, size_t cap, int allow_hyphen) {
+    if (!icu_internal_bytes_ro_valid(src) || src.len <= 0 || (size_t)src.len >= cap) {
+        return 0;
+    }
+    for (int64_t i = 0; i < src.len; i++) {
+        uint8_t c = src.data[i];
+        if (is_ascii_alnum(c) || (allow_hyphen && (c == '-' || c == '_'))) {
+            dst[i] = (char)c;
+        } else {
+            return 0;
+        }
+    }
+    dst[src.len] = '\0';
+    return 1;
+}
+
+int32_t icu_bridge_locale_get_keyword(
+    IcuBytesRo locale, IcuBytesRo key, IcuBytesRw dst, int64_t *out_len) {
+    const IcuApi *api = icu_internal_api();
+    if (out_len == NULL || !icu_internal_bytes_rw_valid(dst)) {
+        return ICU_ERR_INVALID_ARG;
+    }
+    *out_len = 0;
+    if (!api->loaded || api->uloc_getKeywordValue == NULL) {
+        return ICU_ERR_UNAVAILABLE;
+    }
+
+    char key_buf[64];
+    if (!icu_copy_ascii_token(key, key_buf, sizeof(key_buf), 0)) {
+        return ICU_ERR_INVALID_ARG;
+    }
+
+    char    loc[ICU_MAX_LOCALE_BYTES];
+    int32_t err = icu_internal_parse_locale(locale, loc, sizeof(loc), 0);
+    if (err != ICU_ERR_OK) {
+        return err;
+    }
+
+    const char *legacy_key = key_buf;
+    if (api->uloc_toLegacyKey != NULL) {
+        const char *mapped = api->uloc_toLegacyKey(key_buf);
+        if (mapped != NULL && mapped[0] != '\0') {
+            legacy_key = mapped;
+        }
+    }
+
+    char       raw_val[128];
+    UErrorCode ec = ICU_U_ZERO_ERROR;
+    int32_t    n  = api->uloc_getKeywordValue(
+        loc, legacy_key, raw_val, (int32_t)(sizeof(raw_val) - 1), &ec);
+    if (ICU_U_FAILURE(ec) || n < 0 || (size_t)n >= sizeof(raw_val)) {
+        return ICU_ERR_INTERNAL;
+    }
+    raw_val[n] = '\0';
+    if (n == 0) {
+        return ICU_ERR_OK;
+    }
+
+    const char *result = raw_val;
+    if (api->uloc_toUnicodeLocaleType != NULL) {
+        const char *ukey = key_buf;
+        if (api->uloc_toUnicodeLocaleKey != NULL) {
+            const char *mk = api->uloc_toUnicodeLocaleKey(legacy_key);
+            if (mk != NULL && mk[0] != '\0') {
+                ukey = mk;
+            }
+        }
+        const char *utype = api->uloc_toUnicodeLocaleType(ukey, raw_val);
+        if (utype != NULL && utype[0] != '\0') {
+            result = utype;
+        }
+    }
+    return icu_internal_copy_utf8(result, (int64_t)strlen(result), dst, out_len);
+}
+
+int32_t icu_bridge_locale_set_keyword(
+    IcuBytesRo locale, IcuBytesRo key, IcuBytesRo val, IcuBytesRw dst, int64_t *out_len) {
+    const IcuApi *api = icu_internal_api();
+    if (out_len == NULL || !icu_internal_bytes_rw_valid(dst) ||
+        !icu_internal_bytes_ro_valid(val)) {
+        return ICU_ERR_INVALID_ARG;
+    }
+    *out_len = 0;
+    if (!api->loaded || api->uloc_setKeywordValue == NULL ||
+        api->uloc_toLanguageTag == NULL) {
+        return ICU_ERR_UNAVAILABLE;
+    }
+
+    char key_buf[64];
+    if (!icu_copy_ascii_token(key, key_buf, sizeof(key_buf), 0)) {
+        return ICU_ERR_INVALID_ARG;
+    }
+
+    char    loc[ICU_MAX_LOCALE_BYTES];
+    int32_t err = icu_internal_parse_locale(locale, loc, sizeof(loc), 0);
+    if (err != ICU_ERR_OK) {
+        return err;
+    }
+
+    const char *legacy_key = key_buf;
+    if (api->uloc_toLegacyKey != NULL) {
+        const char *mapped = api->uloc_toLegacyKey(key_buf);
+        if (mapped != NULL && mapped[0] != '\0') {
+            legacy_key = mapped;
+        }
+    }
+
+    char        val_buf[128];
+    const char *legacy_val = "";
+    if (val.len > 0) {
+        if (!icu_copy_ascii_token(val, val_buf, sizeof(val_buf), 1)) {
+            return ICU_ERR_INVALID_ARG;
+        }
+        legacy_val = val_buf;
+        if (api->uloc_toLegacyType != NULL) {
+            const char *ukey = key_buf;
+            if (api->uloc_toUnicodeLocaleKey != NULL) {
+                const char *mk = api->uloc_toUnicodeLocaleKey(legacy_key);
+                if (mk != NULL && mk[0] != '\0') {
+                    ukey = mk;
+                }
+            }
+            const char *lt = api->uloc_toLegacyType(ukey, val_buf);
+            if (lt != NULL && lt[0] != '\0') {
+                legacy_val = lt;
+            }
+        }
+    }
+
+    UErrorCode ec = ICU_U_ZERO_ERROR;
+    int32_t    n  = api->uloc_setKeywordValue(
+        legacy_key, legacy_val, loc, (int32_t)(sizeof(loc) - 1), &ec);
+    if (ICU_U_FAILURE(ec) || n < 0 || (size_t)n >= sizeof(loc)) {
+        return ICU_ERR_INVALID_ARG;
+    }
+    loc[n] = '\0';
+
+    char bcp47[ICU_MAX_LOCALE_BYTES];
+    ec = ICU_U_ZERO_ERROR;
+    int32_t m = api->uloc_toLanguageTag(loc, bcp47, (int32_t)(sizeof(bcp47) - 1), 0, &ec);
     if (ICU_U_FAILURE(ec) || m < 0 || (size_t)m >= sizeof(bcp47)) {
         return ICU_ERR_INTERNAL;
     }
@@ -728,16 +1056,334 @@ static int32_t icu_locale_transform(
     return icu_internal_copy_utf8(bcp47, (int64_t)m, dst, out_len);
 }
 
-int32_t icu_bridge_canonicalize_locale(IcuBytesRo tag, IcuBytesRw dst, int64_t *out_len) {
-    return icu_locale_transform(tag, 0, dst, out_len);
+// ============================================================================
+// 1b. Intl.supportedValuesOf enumerators (newline-delimited sorted UTF-8)
+// ============================================================================
+
+typedef struct {
+    char **items;
+    size_t len;
+    size_t cap;
+} IcuStrList;
+
+static void strlist_free(IcuStrList *sl) {
+    if (sl->items != NULL) {
+        for (size_t i = 0; i < sl->len; i++) {
+            free(sl->items[i]);
+        }
+        free(sl->items);
+    }
+    sl->items = NULL;
+    sl->len   = 0;
+    sl->cap   = 0;
 }
 
-int32_t icu_bridge_likely_subtags(IcuBytesRo tag, IcuBytesRw dst, int64_t *out_len) {
-    return icu_locale_transform(tag, 1, dst, out_len);
+static int strlist_push(IcuStrList *sl, const char *s, size_t n) {
+    if (sl->len == sl->cap) {
+        size_t next_cap = sl->cap == 0 ? 64u : sl->cap * 2u;
+        char **grown = (char **)realloc(sl->items, next_cap * sizeof(char *));
+        if (grown == NULL) {
+            return 0;
+        }
+        sl->items = grown;
+        sl->cap   = next_cap;
+    }
+    char *dup = (char *)malloc(n + 1u);
+    if (dup == NULL) {
+        return 0;
+    }
+    memcpy(dup, s, n);
+    dup[n] = '\0';
+    sl->items[sl->len++] = dup;
+    return 1;
 }
 
-int32_t icu_bridge_minimize_subtags(IcuBytesRo tag, IcuBytesRw dst, int64_t *out_len) {
-    return icu_locale_transform(tag, 2, dst, out_len);
+static int strlist_cmp(const void *a, const void *b) {
+    const char *sa = *(const char *const *)a;
+    const char *sb = *(const char *const *)b;
+    return strcmp(sa, sb);
+}
+
+static int32_t strlist_emit_sorted_unique(
+    IcuStrList *sl, IcuBytesRw dst, int64_t *out_len) {
+    if (out_len == NULL || !icu_internal_bytes_rw_valid(dst)) {
+        return ICU_ERR_INVALID_ARG;
+    }
+    *out_len = 0;
+    if (sl->len == 0) {
+        return ICU_ERR_OK;
+    }
+    qsort(sl->items, sl->len, sizeof(char *), strlist_cmp);
+
+    size_t unique_count = 0;
+    int64_t total_bytes = 0;
+    for (size_t i = 0; i < sl->len; i++) {
+        if (unique_count > 0 && strcmp(sl->items[i], sl->items[unique_count - 1]) == 0) {
+            free(sl->items[i]);
+            sl->items[i] = NULL;
+            continue;
+        }
+        if (unique_count > 0) {
+            total_bytes += 1; // '\n'
+        }
+        total_bytes += (int64_t)strlen(sl->items[i]);
+        sl->items[unique_count++] = sl->items[i];
+    }
+    sl->len = unique_count;
+    *out_len = total_bytes;
+    if (total_bytes > dst.len) {
+        return ICU_ERR_BUFFER_TOO_SMALL;
+    }
+    int64_t pos = 0;
+    for (size_t i = 0; i < unique_count; i++) {
+        if (i > 0) {
+            dst.data[pos++] = (uint8_t)'\n';
+        }
+        size_t n = strlen(sl->items[i]);
+        memcpy(dst.data + pos, sl->items[i], n);
+        pos += (int64_t)n;
+    }
+    return ICU_ERR_OK;
+}
+
+int32_t icu_bridge_supported_calendars(IcuBytesRw dst, int64_t *out_len) {
+    const IcuApi *api = icu_internal_api();
+    if (!api->loaded || api->ucal_getKeywordValuesForLocale == NULL ||
+        api->uenum_next == NULL || api->uenum_close == NULL) {
+        return ICU_ERR_UNAVAILABLE;
+    }
+    UErrorCode ec = ICU_U_ZERO_ERROR;
+    void      *en = api->ucal_getKeywordValuesForLocale("calendar", "", 0, &ec);
+    if (ICU_U_FAILURE(ec) || en == NULL) {
+        return ICU_ERR_INTERNAL;
+    }
+    IcuStrList sl = {0};
+    for (;;) {
+        int32_t     len = 0;
+        const char *s   = api->uenum_next(en, &len, &ec);
+        if (ICU_U_FAILURE(ec) || s == NULL) {
+            break;
+        }
+        if (len <= 0) {
+            continue;
+        }
+        const char *canon = s;
+        if (api->uloc_toUnicodeLocaleType != NULL) {
+            const char *m = api->uloc_toUnicodeLocaleType("ca", s);
+            if (m != NULL && m[0] != '\0') {
+                canon = m;
+            }
+        }
+        if (!strlist_push(&sl, canon, strlen(canon))) {
+            api->uenum_close(en);
+            strlist_free(&sl);
+            return ICU_ERR_INTERNAL;
+        }
+    }
+    api->uenum_close(en);
+    int32_t rc = strlist_emit_sorted_unique(&sl, dst, out_len);
+    strlist_free(&sl);
+    return rc;
+}
+
+int32_t icu_bridge_supported_collations(IcuBytesRw dst, int64_t *out_len) {
+    const IcuApi *api = icu_internal_api();
+    if (!api->loaded || api->ucol_getKeywordValues == NULL ||
+        api->uenum_next == NULL || api->uenum_close == NULL) {
+        return ICU_ERR_UNAVAILABLE;
+    }
+    UErrorCode ec = ICU_U_ZERO_ERROR;
+    void      *en = api->ucol_getKeywordValues("collation", &ec);
+    if (ICU_U_FAILURE(ec) || en == NULL) {
+        return ICU_ERR_INTERNAL;
+    }
+    IcuStrList sl = {0};
+    for (;;) {
+        int32_t     len = 0;
+        const char *s   = api->uenum_next(en, &len, &ec);
+        if (ICU_U_FAILURE(ec) || s == NULL) {
+            break;
+        }
+        if (len <= 0 || strcmp(s, "standard") == 0 || strcmp(s, "search") == 0) {
+            continue;
+        }
+        const char *canon = s;
+        if (api->uloc_toUnicodeLocaleType != NULL) {
+            const char *m = api->uloc_toUnicodeLocaleType("co", s);
+            if (m != NULL && m[0] != '\0') {
+                canon = m;
+            }
+        }
+        if (strcmp(canon, "standard") == 0 || strcmp(canon, "search") == 0) {
+            continue;
+        }
+        if (!strlist_push(&sl, canon, strlen(canon))) {
+            api->uenum_close(en);
+            strlist_free(&sl);
+            return ICU_ERR_INTERNAL;
+        }
+    }
+    api->uenum_close(en);
+    int32_t rc = strlist_emit_sorted_unique(&sl, dst, out_len);
+    strlist_free(&sl);
+    return rc;
+}
+
+int32_t icu_bridge_supported_currencies(IcuBytesRw dst, int64_t *out_len) {
+    const IcuApi *api = icu_internal_api();
+    if (!api->loaded || api->ucurr_openISOCurrencies == NULL ||
+        api->uenum_next == NULL || api->uenum_close == NULL) {
+        return ICU_ERR_UNAVAILABLE;
+    }
+    UErrorCode ec = ICU_U_ZERO_ERROR;
+    void      *en = api->ucurr_openISOCurrencies(
+        (uint32_t)(ICU_UCURR_COMMON | ICU_UCURR_NON_DEPRECATED), &ec);
+    if (ICU_U_FAILURE(ec) || en == NULL) {
+        return ICU_ERR_INTERNAL;
+    }
+    IcuStrList sl = {0};
+    for (;;) {
+        int32_t     len = 0;
+        const char *s   = api->uenum_next(en, &len, &ec);
+        if (ICU_U_FAILURE(ec) || s == NULL) {
+            break;
+        }
+        if (len != 3) {
+            continue;
+        }
+        if (!strlist_push(&sl, s, 3)) {
+            api->uenum_close(en);
+            strlist_free(&sl);
+            return ICU_ERR_INTERNAL;
+        }
+    }
+    api->uenum_close(en);
+    int32_t rc = strlist_emit_sorted_unique(&sl, dst, out_len);
+    strlist_free(&sl);
+    return rc;
+}
+
+int32_t icu_bridge_supported_numbering_systems(IcuBytesRw dst, int64_t *out_len) {
+    const IcuApi *api = icu_internal_api();
+    if (!api->loaded || api->unumsys_openAvailableNames == NULL ||
+        api->uenum_next == NULL || api->uenum_close == NULL) {
+        return ICU_ERR_UNAVAILABLE;
+    }
+    UErrorCode ec = ICU_U_ZERO_ERROR;
+    void      *en = api->unumsys_openAvailableNames(&ec);
+    if (ICU_U_FAILURE(ec) || en == NULL) {
+        return ICU_ERR_INTERNAL;
+    }
+    IcuStrList sl = {0};
+    for (;;) {
+        int32_t     len = 0;
+        const char *s   = api->uenum_next(en, &len, &ec);
+        if (ICU_U_FAILURE(ec) || s == NULL) {
+            break;
+        }
+        if (len <= 0) {
+            continue;
+        }
+        if (api->unumsys_openByName != NULL && api->unumsys_isAlgorithmic != NULL &&
+            api->unumsys_close != NULL) {
+            UErrorCode ec2 = ICU_U_ZERO_ERROR;
+            void      *ns  = api->unumsys_openByName(s, &ec2);
+            if (ns != NULL) {
+                UBool is_alg = api->unumsys_isAlgorithmic(ns);
+                api->unumsys_close(ns);
+                if (is_alg) {
+                    continue;
+                }
+            }
+        }
+        if (!strlist_push(&sl, s, (size_t)len)) {
+            api->uenum_close(en);
+            strlist_free(&sl);
+            return ICU_ERR_INTERNAL;
+        }
+    }
+    api->uenum_close(en);
+    int32_t rc = strlist_emit_sorted_unique(&sl, dst, out_len);
+    strlist_free(&sl);
+    return rc;
+}
+
+int32_t icu_bridge_supported_time_zones(IcuBytesRw dst, int64_t *out_len) {
+    const IcuApi *api = icu_internal_api();
+    if (!api->loaded || api->uenum_next == NULL || api->uenum_close == NULL) {
+        return ICU_ERR_UNAVAILABLE;
+    }
+    UErrorCode ec = ICU_U_ZERO_ERROR;
+    void      *en = NULL;
+    int        is_precanon = 0;
+    if (api->ucal_openTimeZoneIDEnumeration != NULL) {
+        en = api->ucal_openTimeZoneIDEnumeration(
+            ICU_UCAL_ZONE_TYPE_CANONICAL, NULL, NULL, &ec);
+        is_precanon = 1;
+    } else if (api->ucal_openTimeZones != NULL) {
+        en = api->ucal_openTimeZones(&ec);
+    } else {
+        return ICU_ERR_UNAVAILABLE;
+    }
+    if (ICU_U_FAILURE(ec) || en == NULL) {
+        return ICU_ERR_INTERNAL;
+    }
+
+    IcuStrList sl = {0};
+    if (!strlist_push(&sl, "UTC", 3)) {
+        api->uenum_close(en);
+        return ICU_ERR_INTERNAL;
+    }
+    for (;;) {
+        int32_t     len = 0;
+        const char *s   = api->uenum_next(en, &len, &ec);
+        if (ICU_U_FAILURE(ec) || s == NULL) {
+            break;
+        }
+        if (len <= 0 || strcmp(s, "Etc/Unknown") == 0) {
+            continue;
+        }
+        if (!is_precanon && api->ucal_getCanonicalTimeZoneID != NULL) {
+            UChar  in_u16[128];
+            UChar  out_u16[128];
+            if (len >= 128) {
+                continue;
+            }
+            for (int32_t i = 0; i < len; i++) {
+                in_u16[i] = (UChar)(uint8_t)s[i];
+            }
+            UBool      is_sys = 0;
+            UErrorCode ec2    = ICU_U_ZERO_ERROR;
+            int32_t    cn     = api->ucal_getCanonicalTimeZoneID(
+                in_u16, len, out_u16, 128, &is_sys, &ec2);
+            if (ICU_U_FAILURE(ec2) || cn <= 0 || cn >= 128) {
+                continue;
+            }
+            char cbuf[128];
+            for (int32_t i = 0; i < cn; i++) {
+                cbuf[i] = (char)(out_u16[i] & 0x7Fu);
+            }
+            cbuf[cn] = '\0';
+            if (strcmp(cbuf, "Etc/Unknown") == 0) {
+                continue;
+            }
+            if (!strlist_push(&sl, cbuf, (size_t)cn)) {
+                api->uenum_close(en);
+                strlist_free(&sl);
+                return ICU_ERR_INTERNAL;
+            }
+        } else {
+            if (!strlist_push(&sl, s, (size_t)len)) {
+                api->uenum_close(en);
+                strlist_free(&sl);
+                return ICU_ERR_INTERNAL;
+            }
+        }
+    }
+    api->uenum_close(en);
+    int32_t rc = strlist_emit_sorted_unique(&sl, dst, out_len);
+    strlist_free(&sl);
+    return rc;
 }
 
 int32_t icu_bridge_locale_part(

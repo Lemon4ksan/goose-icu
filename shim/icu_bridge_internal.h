@@ -50,6 +50,19 @@ typedef struct {
     int64_t        len;
 } IcuI64sRo;
 
+typedef struct {
+    uint8_t  kind;
+    uint8_t  source;
+    uint16_t pad;
+    uint32_t start;
+    uint32_t end;
+} IcuFormatPart;
+
+typedef struct {
+    IcuFormatPart *data;
+    int64_t        len;
+} IcuFormatPartsRw;
+
 // ============================================================================
 // Shared error codes and hard safety caps (mirrored in icu/types.goose)
 // ============================================================================
@@ -161,13 +174,79 @@ enum {
     ICU_ULISTFMT_WIDTH_NARROW = 2
 };
 
-// UDialectHandling / UCurrNameStyle (unicode/uldnames.h, unicode/ucurr.h)
+// UDialectHandling / UDisplayContext / UCurrNameStyle / UCurrCurrencyType
 enum {
-    ICU_ULDN_STANDARD_NAMES = 0,
-    ICU_ULDN_DIALECT_NAMES  = 1,
-    ICU_UCURR_SYMBOL_NAME   = 0,
-    ICU_UCURR_LONG_NAME     = 1,
-    ICU_UCURR_NARROW_SYMBOL = 2
+    ICU_ULDN_STANDARD_NAMES         = 0,
+    ICU_ULDN_DIALECT_NAMES          = 1,
+    ICU_UDISPCTX_STANDARD_NAMES     = 0,
+    ICU_UDISPCTX_DIALECT_NAMES      = 1,
+    ICU_UDISPCTX_LENGTH_FULL        = 512,
+    ICU_UDISPCTX_LENGTH_SHORT       = 513,
+    ICU_UDISPCTX_SUBSTITUTE         = 768,
+    ICU_UDISPCTX_NO_SUBSTITUTE      = 769,
+    ICU_UCURR_SYMBOL_NAME           = 0,
+    ICU_UCURR_LONG_NAME             = 1,
+    ICU_UCURR_NARROW_SYMBOL         = 2,
+    ICU_UCURR_COMMON                = 1,
+    ICU_UCURR_NON_DEPRECATED        = 8,
+    ICU_UCAL_ZONE_TYPE_CANONICAL    = 1
+};
+
+// UFieldCategory & UFormattedValue constants (unicode/uformattedvalue.h)
+enum {
+    ICU_UFIELD_CATEGORY_DATE                = 1,
+    ICU_UFIELD_CATEGORY_NUMBER              = 2,
+    ICU_UFIELD_CATEGORY_LIST                = 3,
+    ICU_UFIELD_CATEGORY_RELATIVE_DATETIME   = 4,
+    ICU_UFIELD_CATEGORY_DATE_INTERVAL       = 5,
+    ICU_UFIELD_CATEGORY_NUMBER_RANGE_SPAN   = 0x1002,
+    ICU_UFIELD_CATEGORY_LIST_SPAN           = 0x1003,
+    ICU_UFIELD_CATEGORY_DATE_INTERVAL_SPAN  = 0x1005
+};
+
+// UNumberRangeCollapse / UNumberRangeIdentityFallback
+enum {
+    ICU_UNUM_RANGE_COLLAPSE_AUTO                 = 0,
+    ICU_UNUM_IDENTITY_FALLBACK_APPROXIMATELY     = 2
+};
+
+// Normalized ECMA-402 FormatPart kind & source codes (mirrored in icu/types.goose)
+enum {
+    ICU_PART_LITERAL            = 0,
+    ICU_PART_INTEGER            = 1,
+    ICU_PART_FRACTION           = 2,
+    ICU_PART_DECIMAL            = 3,
+    ICU_PART_GROUP              = 4,
+    ICU_PART_PLUS_SIGN          = 5,
+    ICU_PART_MINUS_SIGN         = 6,
+    ICU_PART_PERCENT_SIGN       = 7,
+    ICU_PART_CURRENCY           = 8,
+    ICU_PART_EXPONENT_SEPARATOR = 9,
+    ICU_PART_EXPONENT_MINUS     = 10,
+    ICU_PART_EXPONENT_INTEGER   = 11,
+    ICU_PART_COMPACT            = 12,
+    ICU_PART_UNIT               = 13,
+    ICU_PART_NAN                = 14,
+    ICU_PART_INFINITY           = 15,
+    ICU_PART_APPROXIMATELY_SIGN = 16,
+    ICU_PART_ERA                = 20,
+    ICU_PART_YEAR               = 21,
+    ICU_PART_MONTH              = 22,
+    ICU_PART_DAY                = 23,
+    ICU_PART_WEEKDAY            = 24,
+    ICU_PART_DAY_PERIOD         = 25,
+    ICU_PART_HOUR               = 26,
+    ICU_PART_MINUTE             = 27,
+    ICU_PART_SECOND             = 28,
+    ICU_PART_FRACTIONAL_SECOND  = 29,
+    ICU_PART_TIME_ZONE_NAME     = 30,
+    ICU_PART_RELATED_YEAR       = 31,
+    ICU_PART_YEAR_NAME          = 32,
+    ICU_PART_ELEMENT            = 40,
+
+    ICU_PART_SOURCE_SHARED      = 0,
+    ICU_PART_SOURCE_START       = 1,
+    ICU_PART_SOURCE_END         = 2
 };
 
 // UBreakIteratorType / UWordBreak (unicode/ubrk.h)
@@ -206,6 +285,28 @@ typedef int32_t (*Fn_uloc_minimizeSubtags)(
     const char *localeID, char *out, int32_t cap, UErrorCode *ec);
 typedef int32_t (*Fn_uloc_getPart)(
     const char *localeID, char *out, int32_t cap, UErrorCode *ec);
+typedef int32_t (*Fn_uloc_getKeywordValue)(
+    const char *localeID, const char *keywordName, char *buf, int32_t cap, UErrorCode *ec);
+typedef int32_t (*Fn_uloc_setKeywordValue)(
+    const char *keywordName, const char *keywordValue, char *buf, int32_t cap, UErrorCode *ec);
+typedef const char *(*Fn_uloc_toLegacyKey)(const char *keyword);
+typedef const char *(*Fn_uloc_toLegacyType)(const char *keyword, const char *value);
+typedef const char *(*Fn_uloc_toUnicodeLocaleKey)(const char *keyword);
+typedef const char *(*Fn_uloc_toUnicodeLocaleType)(const char *keyword, const char *value);
+
+typedef const char *(*Fn_uenum_next)(void *en, int32_t *resLen, UErrorCode *ec);
+typedef void (*Fn_uenum_close)(void *en);
+typedef void *(*Fn_ucal_getKeywordValuesForLocale)(
+    const char *key, const char *locale, UBool commonlyUsed, UErrorCode *ec);
+typedef void *(*Fn_ucol_getKeywordValues)(const char *keyword, UErrorCode *ec);
+typedef void *(*Fn_ucurr_openISOCurrencies)(uint32_t currType, UErrorCode *ec);
+typedef void *(*Fn_unumsys_openAvailableNames)(UErrorCode *ec);
+typedef void *(*Fn_unumsys_openByName)(const char *name, UErrorCode *ec);
+typedef UBool (*Fn_unumsys_isAlgorithmic)(const void *unumsys);
+typedef void (*Fn_unumsys_close)(void *unumsys);
+typedef void *(*Fn_ucal_openTimeZones)(UErrorCode *ec);
+typedef void *(*Fn_ucal_openTimeZoneIDEnumeration)(
+    int32_t zoneType, const char *region, const int32_t *rawOffset, UErrorCode *ec);
 
 typedef void *(*Fn_ucol_open)(const char *loc, UErrorCode *ec);
 typedef void (*Fn_ucol_close)(void *coll);
@@ -225,10 +326,37 @@ typedef void (*Fn_unumf_formatDouble)(
     const void *ufmt, double val, void *ures, UErrorCode *ec);
 typedef void (*Fn_unumf_formatInt)(
     const void *ufmt, int64_t val, void *ures, UErrorCode *ec);
+typedef void (*Fn_unumf_formatDecimal)(
+    const void *ufmt, const char *num, int32_t numLen, void *ures, UErrorCode *ec);
 typedef int32_t (*Fn_unumf_resultToString)(
     const void *ures, UChar *buf, int32_t cap, UErrorCode *ec);
+typedef const void *(*Fn_unumf_resultAsValue)(const void *ures, UErrorCode *ec);
 typedef void (*Fn_unumf_closeResult)(void *ures);
 typedef void (*Fn_unumf_close)(void *ufmt);
+
+typedef void *(*Fn_unumrf_open)(
+    const UChar *skel, int32_t skelLen, int32_t collapse, int32_t identityFallback,
+    const char *locale, void *parseErr, UErrorCode *ec);
+typedef void *(*Fn_unumrf_openResult)(UErrorCode *ec);
+typedef void (*Fn_unumrf_formatDoubleRange)(
+    const void *ufmt, double first, double second, void *ures, UErrorCode *ec);
+typedef void (*Fn_unumrf_formatDecimalRange)(
+    const void *ufmt, const char *first, int32_t firstLen,
+    const char *second, int32_t secondLen, void *ures, UErrorCode *ec);
+typedef const void *(*Fn_unumrf_resultAsValue)(const void *ures, UErrorCode *ec);
+typedef void (*Fn_unumrf_closeResult)(void *ures);
+typedef void (*Fn_unumrf_close)(void *ufmt);
+
+typedef void *(*Fn_ucfpos_open)(UErrorCode *ec);
+typedef void (*Fn_ucfpos_close)(void *cfpos);
+typedef int32_t (*Fn_ucfpos_getCategory)(const void *cfpos, UErrorCode *ec);
+typedef int32_t (*Fn_ucfpos_getField)(const void *cfpos, UErrorCode *ec);
+typedef void (*Fn_ucfpos_getIndexes)(
+    const void *cfpos, int32_t *start, int32_t *limit, UErrorCode *ec);
+typedef const UChar *(*Fn_ufmtval_getString)(
+    const void *fmtval, int32_t *len, UErrorCode *ec);
+typedef UBool (*Fn_ufmtval_nextPosition)(
+    const void *fmtval, void *cfpos, UErrorCode *ec);
 
 typedef void *(*Fn_udat_open)(
     int32_t timeStyle, int32_t dateStyle, const char *locale,
@@ -237,10 +365,32 @@ typedef void *(*Fn_udat_open)(
 typedef void (*Fn_udat_close)(void *fmt);
 typedef int32_t (*Fn_udat_format)(
     const void *fmt, UDate date, UChar *res, int32_t cap, void *pos, UErrorCode *ec);
+typedef int32_t (*Fn_udat_formatForFields)(
+    const void *fmt, UDate date, UChar *res, int32_t cap, void *fpositer, UErrorCode *ec);
+typedef int32_t (*Fn_udat_toPattern)(
+    const void *fmt, UBool localized, UChar *res, int32_t cap, UErrorCode *ec);
+typedef void *(*Fn_ufieldpositer_open)(UErrorCode *ec);
+typedef void (*Fn_ufieldpositer_close)(void *fpositer);
+typedef int32_t (*Fn_ufieldpositer_next)(
+    void *fpositer, int32_t *beginIndex, int32_t *endIndex);
 typedef void *(*Fn_udatpg_open)(const char *locale, UErrorCode *ec);
 typedef int32_t (*Fn_udatpg_getBestPattern)(
     void *dtpg, const UChar *skel, int32_t len, UChar *best, int32_t cap, UErrorCode *ec);
+typedef int32_t (*Fn_udatpg_getSkeleton)(
+    void *dtpg, const UChar *pat, int32_t len, UChar *skel, int32_t cap, UErrorCode *ec);
+typedef int32_t (*Fn_udatpg_getFieldDisplayName)(
+    const void *dtpg, int32_t field, int32_t width, UChar *res, int32_t cap, UErrorCode *ec);
 typedef void (*Fn_udatpg_close)(void *dtpg);
+
+typedef void *(*Fn_udtitvfmt_open)(
+    const char *locale, const UChar *skel, int32_t skelLen,
+    const UChar *tzID, int32_t tzLen, UErrorCode *ec);
+typedef void (*Fn_udtitvfmt_close)(void *fmt);
+typedef void *(*Fn_udtitvfmt_openResult)(UErrorCode *ec);
+typedef void (*Fn_udtitvfmt_closeResult)(void *res);
+typedef void (*Fn_udtitvfmt_formatToResult)(
+    const void *fmt, UDate fromDate, UDate toDate, void *res, UErrorCode *ec);
+typedef const void *(*Fn_udtitvfmt_resultAsValue)(const void *res, UErrorCode *ec);
 
 typedef int32_t (*Fn_ucal_getDefaultTimeZone)(UChar *res, int32_t cap, UErrorCode *ec);
 typedef int32_t (*Fn_ucal_getCanonicalTimeZoneID)(
@@ -256,12 +406,22 @@ typedef void *(*Fn_uplrules_openForType)(
 typedef void (*Fn_uplrules_close)(void *pr);
 typedef int32_t (*Fn_uplrules_select)(
     const void *pr, double num, UChar *kw, int32_t cap, UErrorCode *ec);
+typedef int32_t (*Fn_uplrules_selectFormatted)(
+    const void *pr, const void *numRes, UChar *kw, int32_t cap, UErrorCode *ec);
+typedef int32_t (*Fn_uplrules_selectForRange)(
+    const void *pr, const void *rangeRes, UChar *kw, int32_t cap, UErrorCode *ec);
+typedef void *(*Fn_uplrules_getKeywords)(const void *pr, UErrorCode *ec);
 
 typedef void *(*Fn_ureldatefmt_open)(
     const char *locale, void *nf, int32_t width, int32_t capCtx, UErrorCode *ec);
 typedef void (*Fn_ureldatefmt_close)(void *rf);
 typedef int32_t (*Fn_ureldatefmt_format)(
     const void *rf, double offset, int32_t unit, UChar *res, int32_t cap, UErrorCode *ec);
+typedef void *(*Fn_ureldatefmt_openResult)(UErrorCode *ec);
+typedef void (*Fn_ureldatefmt_closeResult)(void *res);
+typedef void (*Fn_ureldatefmt_formatToResult)(
+    const void *rf, double offset, int32_t unit, void *res, UErrorCode *ec);
+typedef const void *(*Fn_ureldatefmt_resultAsValue)(const void *res, UErrorCode *ec);
 
 typedef void *(*Fn_ulistfmt_openForType)(
     const char *locale, int32_t type, int32_t width, UErrorCode *ec);
@@ -270,11 +430,22 @@ typedef void (*Fn_ulistfmt_close)(void *lf);
 typedef int32_t (*Fn_ulistfmt_format)(
     const void *lf, const UChar *const strings[], const int32_t *lens,
     int32_t count, UChar *res, int32_t cap, UErrorCode *ec);
+typedef void *(*Fn_ulistfmt_openResult)(UErrorCode *ec);
+typedef void (*Fn_ulistfmt_closeResult)(void *res);
+typedef void (*Fn_ulistfmt_formatStringsToResult)(
+    const void *lf, const UChar *const strings[], const int32_t *lens,
+    int32_t count, void *res, UErrorCode *ec);
+typedef const void *(*Fn_ulistfmt_resultAsValue)(const void *res, UErrorCode *ec);
 
 typedef void *(*Fn_uldn_open)(const char *locale, int32_t dialect, UErrorCode *ec);
+typedef void *(*Fn_uldn_openForContext)(
+    const char *locale, const int32_t *contexts, int32_t length, UErrorCode *ec);
 typedef void (*Fn_uldn_close)(void *ldn);
 typedef int32_t (*Fn_uldn_name)(
     const void *ldn, const char *code, UChar *res, int32_t cap, UErrorCode *ec);
+typedef int32_t (*Fn_uldn_keyValueDisplayName)(
+    const void *ldn, const char *key, const char *value,
+    UChar *res, int32_t cap, UErrorCode *ec);
 typedef const UChar *(*Fn_ucurr_getName)(
     const UChar *curr, const char *locale, int32_t style,
     UBool *isChoice, int32_t *len, UErrorCode *ec);
@@ -316,6 +487,24 @@ typedef struct {
     Fn_uloc_getPart               uloc_getScript;
     Fn_uloc_getPart               uloc_getCountry;
     Fn_uloc_getPart               uloc_getVariant;
+    Fn_uloc_getKeywordValue       uloc_getKeywordValue;
+    Fn_uloc_setKeywordValue       uloc_setKeywordValue;
+    Fn_uloc_toLegacyKey           uloc_toLegacyKey;
+    Fn_uloc_toLegacyType          uloc_toLegacyType;
+    Fn_uloc_toUnicodeLocaleKey    uloc_toUnicodeLocaleKey;
+    Fn_uloc_toUnicodeLocaleType   uloc_toUnicodeLocaleType;
+
+    Fn_uenum_next                 uenum_next;
+    Fn_uenum_close                uenum_close;
+    Fn_ucal_getKeywordValuesForLocale ucal_getKeywordValuesForLocale;
+    Fn_ucol_getKeywordValues      ucol_getKeywordValues;
+    Fn_ucurr_openISOCurrencies    ucurr_openISOCurrencies;
+    Fn_unumsys_openAvailableNames unumsys_openAvailableNames;
+    Fn_unumsys_openByName         unumsys_openByName;
+    Fn_unumsys_isAlgorithmic      unumsys_isAlgorithmic;
+    Fn_unumsys_close              unumsys_close;
+    Fn_ucal_openTimeZones         ucal_openTimeZones;
+    Fn_ucal_openTimeZoneIDEnumeration ucal_openTimeZoneIDEnumeration;
 
     Fn_ucol_open                  ucol_open;
     Fn_ucol_close                 ucol_close;
@@ -327,16 +516,48 @@ typedef struct {
     Fn_unumf_openResult           unumf_openResult;
     Fn_unumf_formatDouble         unumf_formatDouble;
     Fn_unumf_formatInt            unumf_formatInt;
+    Fn_unumf_formatDecimal        unumf_formatDecimal;
     Fn_unumf_resultToString       unumf_resultToString;
+    Fn_unumf_resultAsValue        unumf_resultAsValue;
     Fn_unumf_closeResult          unumf_closeResult;
     Fn_unumf_close                unumf_close;
+
+    Fn_unumrf_open                unumrf_open;
+    Fn_unumrf_openResult          unumrf_openResult;
+    Fn_unumrf_formatDoubleRange   unumrf_formatDoubleRange;
+    Fn_unumrf_formatDecimalRange  unumrf_formatDecimalRange;
+    Fn_unumrf_resultAsValue       unumrf_resultAsValue;
+    Fn_unumrf_closeResult         unumrf_closeResult;
+    Fn_unumrf_close               unumrf_close;
+
+    Fn_ucfpos_open                ucfpos_open;
+    Fn_ucfpos_close               ucfpos_close;
+    Fn_ucfpos_getCategory         ucfpos_getCategory;
+    Fn_ucfpos_getField            ucfpos_getField;
+    Fn_ucfpos_getIndexes          ucfpos_getIndexes;
+    Fn_ufmtval_getString          ufmtval_getString;
+    Fn_ufmtval_nextPosition       ufmtval_nextPosition;
 
     Fn_udat_open                  udat_open;
     Fn_udat_close                 udat_close;
     Fn_udat_format                udat_format;
+    Fn_udat_formatForFields       udat_formatForFields;
+    Fn_udat_toPattern             udat_toPattern;
+    Fn_ufieldpositer_open         ufieldpositer_open;
+    Fn_ufieldpositer_close        ufieldpositer_close;
+    Fn_ufieldpositer_next         ufieldpositer_next;
     Fn_udatpg_open                udatpg_open;
     Fn_udatpg_getBestPattern      udatpg_getBestPattern;
+    Fn_udatpg_getSkeleton         udatpg_getSkeleton;
+    Fn_udatpg_getFieldDisplayName udatpg_getFieldDisplayName;
     Fn_udatpg_close               udatpg_close;
+
+    Fn_udtitvfmt_open             udtitvfmt_open;
+    Fn_udtitvfmt_close            udtitvfmt_close;
+    Fn_udtitvfmt_openResult       udtitvfmt_openResult;
+    Fn_udtitvfmt_closeResult      udtitvfmt_closeResult;
+    Fn_udtitvfmt_formatToResult   udtitvfmt_formatToResult;
+    Fn_udtitvfmt_resultAsValue    udtitvfmt_resultAsValue;
 
     Fn_ucal_getDefaultTimeZone    ucal_getDefaultTimeZone;
     Fn_ucal_getCanonicalTimeZoneID ucal_getCanonicalTimeZoneID;
@@ -348,23 +569,37 @@ typedef struct {
     Fn_uplrules_openForType       uplrules_openForType;
     Fn_uplrules_close             uplrules_close;
     Fn_uplrules_select            uplrules_select;
+    Fn_uplrules_selectFormatted   uplrules_selectFormatted;
+    Fn_uplrules_selectForRange    uplrules_selectForRange;
+    Fn_uplrules_getKeywords       uplrules_getKeywords;
 
     Fn_ureldatefmt_open           ureldatefmt_open;
     Fn_ureldatefmt_close          ureldatefmt_close;
     Fn_ureldatefmt_format         ureldatefmt_format;
     Fn_ureldatefmt_format         ureldatefmt_formatNumeric;
+    Fn_ureldatefmt_openResult     ureldatefmt_openResult;
+    Fn_ureldatefmt_closeResult    ureldatefmt_closeResult;
+    Fn_ureldatefmt_formatToResult ureldatefmt_formatToResult;
+    Fn_ureldatefmt_formatToResult ureldatefmt_formatNumericToResult;
+    Fn_ureldatefmt_resultAsValue  ureldatefmt_resultAsValue;
 
     Fn_ulistfmt_openForType       ulistfmt_openForType;
     Fn_ulistfmt_open              ulistfmt_open;
     Fn_ulistfmt_close             ulistfmt_close;
     Fn_ulistfmt_format            ulistfmt_format;
+    Fn_ulistfmt_openResult        ulistfmt_openResult;
+    Fn_ulistfmt_closeResult       ulistfmt_closeResult;
+    Fn_ulistfmt_formatStringsToResult ulistfmt_formatStringsToResult;
+    Fn_ulistfmt_resultAsValue     ulistfmt_resultAsValue;
 
     Fn_uldn_open                  uldn_open;
+    Fn_uldn_openForContext        uldn_openForContext;
     Fn_uldn_close                 uldn_close;
     Fn_uldn_name                  uldn_languageDisplayName;
     Fn_uldn_name                  uldn_regionDisplayName;
     Fn_uldn_name                  uldn_scriptDisplayName;
     Fn_uldn_name                  uldn_localeDisplayName;
+    Fn_uldn_keyValueDisplayName   uldn_keyValueDisplayName;
     Fn_ucurr_getName              ucurr_getName;
 
     Fn_ubrk_open                  ubrk_open;
@@ -397,15 +632,42 @@ typedef struct {
 } IcuSegmenterState;
 
 typedef struct {
-    void *ldn;
-    char  locale[ICU_MAX_LOCALE_BYTES];
-    int32_t style;
+    void    *ldn;
+    void    *dtpg;
+    char     locale[ICU_MAX_LOCALE_BYTES];
+    int32_t  style;
+    int32_t  language_display; // 0 = dialect, 1 = standard
+    int32_t  fallback_none;    // 0 = code, 1 = none
 } IcuDisplayNamesState;
 
 typedef struct {
-    void *rf;
-    int32_t numeric_mode; // 0 = always, 1 = auto
+    void    *rf;
+    int32_t  numeric_mode; // 0 = always, 1 = auto
 } IcuRelativeTimeState;
+
+typedef struct {
+    void    *ufmt;
+    void    *urnf;
+    char     locale[ICU_MAX_LOCALE_BYTES];
+    UChar    skel_u16[512];
+    int32_t  skel_len;
+} IcuNumberFormatState;
+
+typedef struct {
+    void    *udat;
+    void    *udtitv;
+    char     locale[ICU_MAX_LOCALE_BYTES];
+    UChar   *tz_u16;
+    int32_t  tz_len;
+    UChar   *skel_u16;
+    int32_t  skel_len;
+} IcuDateTimeState;
+
+typedef struct {
+    void    *pr;
+    char     locale[ICU_MAX_LOCALE_BYTES];
+    int32_t  is_ordinal;
+} IcuPluralRulesState;
 
 // ============================================================================
 // Internal helpers shared between icu_bridge.c and icu_format.c
@@ -415,6 +677,7 @@ const IcuApi *icu_internal_api(void);
 int           icu_internal_bytes_ro_valid(IcuBytesRo s);
 int           icu_internal_bytes_rw_valid(IcuBytesRw s);
 int           icu_internal_i64s_ro_valid(IcuI64sRo s);
+int           icu_internal_parts_rw_valid(IcuFormatPartsRw s);
 
 uint32_t icu_internal_handle_alloc(int kind, void *ptr);
 void    *icu_internal_handle_get(uint32_t handle, int expected_kind);
@@ -428,5 +691,7 @@ int32_t icu_internal_utf8_to_u16(
     IcuBytesRo src, UChar **out_buf, int32_t *out_len, int64_t **out_u16_to_u8);
 int32_t icu_internal_u16_to_utf8_dst(
     const UChar *src, int32_t src_len, IcuBytesRw dst, int64_t *out_len);
+int32_t icu_internal_u16_to_utf8_map(
+    const UChar *src, int32_t src_len, uint32_t **out_map, int64_t *out_utf8_len);
 
 #endif // GOOSE_ICU_BRIDGE_INTERNAL_H

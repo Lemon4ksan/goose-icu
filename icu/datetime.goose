@@ -55,6 +55,50 @@ fn datetime_format(dtf: DateTimeFormat, epoch_ms: f64, dst: u8[:]) -> i64, IcuEr
     return out_len, error_from_code(rc);
 }
 
+// Formats epoch milliseconds (UTC) into UTF-8 text and contiguous `FormatPart` spans.
+fn datetime_format_to_parts(
+    dtf:      DateTimeFormat,
+    epoch_ms: f64,
+    dst:      u8[:],
+    parts:    FormatPart[:],
+) -> i64, i64, IcuError {
+    var text_len:  i64 = 0;
+    var parts_len: i64 = 0;
+    let rc = native_datetime_format_to_parts(
+        dtf.handle, epoch_ms, dst, text_len, parts, parts_len,
+    );
+    return text_len, parts_len, error_from_code(rc);
+}
+
+// Formats a UTC epoch-millisecond interval `[start_ms, end_ms]` into `dst`.
+fn datetime_format_range(
+    dtf:      DateTimeFormat,
+    start_ms: f64,
+    end_ms:   f64,
+    dst:      u8[:],
+) -> i64, IcuError {
+    var out_len: i64 = 0;
+    let rc = native_datetime_format_range(dtf.handle, start_ms, end_ms, dst, out_len);
+    return out_len, error_from_code(rc);
+}
+
+// Formats a UTC epoch-millisecond interval into UTF-8 text and source-tagged
+// `FormatPart` spans.
+fn datetime_format_range_to_parts(
+    dtf:      DateTimeFormat,
+    start_ms: f64,
+    end_ms:   f64,
+    dst:      u8[:],
+    parts:    FormatPart[:],
+) -> i64, i64, IcuError {
+    var text_len:  i64 = 0;
+    var parts_len: i64 = 0;
+    let rc = native_datetime_format_range_to_parts(
+        dtf.handle, start_ms, end_ms, dst, text_len, parts, parts_len,
+    );
+    return text_len, parts_len, error_from_code(rc);
+}
+
 // Returns the total UTC offset in milliseconds (raw + DST) for an IANA time
 // zone ID at `epoch_ms` (for example +10_800_000 for "Europe/Moscow").
 fn time_zone_offset_ms(time_zone: const u8[:], epoch_ms: f64) -> i64, IcuError {

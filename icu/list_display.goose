@@ -92,6 +92,48 @@ fn list_format(lf: ListFormat, items: const u8[:][:], dst: u8[:]) -> i64, IcuErr
     return list_format_packed(lf, buf[..pos], lens[..items.len], dst);
 }
 
+// Formats packed items into UTF-8 text and `PART_ELEMENT`/`PART_LITERAL` spans.
+fn list_format_packed_to_parts(
+    lf:           ListFormat,
+    packed_items: const u8[:],
+    item_lengths: const i64[:],
+    dst:          u8[:],
+    parts:        FormatPart[:],
+) -> i64, i64, IcuError {
+    var text_len:  i64 = 0;
+    var parts_len: i64 = 0;
+    let rc = native_list_format_packed_to_parts(
+        lf.handle, packed_items, item_lengths, dst, text_len, parts, parts_len,
+    );
+    return text_len, parts_len, error_from_code(rc);
+}
+
+// Formats a slice of UTF-8 strings into UTF-8 text and `FormatPart` spans.
+fn list_format_to_parts(
+    lf:    ListFormat,
+    items: const u8[:][:],
+    dst:   u8[:],
+    parts: FormatPart[:],
+) -> i64, i64, IcuError {
+    guard items.len <= MAX_INLINE_LIST_ITEMS else {
+        return 0, 0, IcuError.LimitExceeded;
+    }
+    var buf:  u8[MAX_INLINE_LIST_BYTES]  = [0; MAX_INLINE_LIST_BYTES];
+    var lens: i64[MAX_INLINE_LIST_ITEMS] = [0; MAX_INLINE_LIST_ITEMS];
+    var pos:  i64                        = 0;
+
+    for &item, idx in items {
+        guard item.len <= MAX_INLINE_LIST_BYTES - pos else {
+            return 0, 0, IcuError.LimitExceeded;
+        }
+        lens[idx] = item.len;
+        copy_slice_bytes(buf[pos..pos + item.len], item);
+        pos += item.len;
+    }
+
+    return list_format_packed_to_parts(lf, buf[..pos], lens[..items.len], dst, parts);
+}
+
 // ---- DisplayNames ----------------------------------------------------------
 
 fn display_name_style_code(s: DisplayNameStyle) -> i32 {
@@ -109,6 +151,15 @@ fn display_name_kind_code(k: DisplayNameKind) -> i32 {
         Script => 2,
         Currency => 3,
         Locale => 4,
+        Calendar => 5,
+        DateTimeField => 6,
+    };
+}
+
+fn language_display_code(d: LanguageDisplay) -> i32 {
+    return match d {
+        Dialect => 0,
+        Standard => 1,
     };
 }
 
@@ -119,6 +170,25 @@ fn display_names_open(
 ) -> DisplayNames, IcuError {
     var handle: u32 = 0;
     let rc = native_display_names_open(locale, display_name_style_code(style), handle);
+    return DisplayNames { handle: handle }, error_from_code(rc);
+}
+
+// Opens a DisplayNames handle with full ECMA-402 options (`style`,
+// `language_display`, and `fallback`). When `fallback == DisplayNameFallback.None`,
+// `display_names_of` returns `(0, IcuError.Ok)` if no localized name exists.
+fn display_names_open_with_options(
+    locale: const u8[:],
+    opts:   DisplayNamesOptions = DisplayNamesOptions { .. },
+) -> DisplayNames, IcuError {
+    var handle: u32 = 0;
+    let fb_none: i32 = if opts.fallback == DisplayNameFallback.None { 1 } else { 0 };
+    let rc = native_display_names_open_ext(
+        locale,
+        display_name_style_code(opts.style),
+        language_display_code(opts.language_display),
+        fb_none,
+        handle,
+    );
     return DisplayNames { handle: handle }, error_from_code(rc);
 }
 

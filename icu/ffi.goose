@@ -4,6 +4,8 @@
 // C11 bridge extern declarations for shim/icu_bridge.c and shim/icu_format.c.
 namespace icu;
 
+import .types;
+
 extern fn native_is_available() -> i32 = "icu_bridge_is_available";
 extern fn native_version(dst: u8[:], out_len: i64&) -> i32 = "icu_bridge_version";
 extern fn native_default_locale(dst: u8[:], out_len: i64&) -> i32 = "icu_bridge_default_locale";
@@ -16,6 +18,11 @@ extern fn native_canonicalize_locale(
     dst:     u8[:],
     out_len: i64&,
 ) -> i32 = "icu_bridge_canonicalize_locale";
+extern fn native_locale_to_language_tag(
+    tag:     const u8[:],
+    dst:     u8[:],
+    out_len: i64&,
+) -> i32 = "icu_bridge_locale_to_language_tag";
 extern fn native_likely_subtags(
     tag:     const u8[:],
     dst:     u8[:],
@@ -32,6 +39,40 @@ extern fn native_locale_part(
     dst:       u8[:],
     out_len:   i64&,
 ) -> i32 = "icu_bridge_locale_part";
+extern fn native_locale_get_keyword(
+    locale:  const u8[:],
+    key:     const u8[:],
+    dst:     u8[:],
+    out_len: i64&,
+) -> i32 = "icu_bridge_locale_get_keyword";
+extern fn native_locale_set_keyword(
+    locale:  const u8[:],
+    key:     const u8[:],
+    val:     const u8[:],
+    dst:     u8[:],
+    out_len: i64&,
+) -> i32 = "icu_bridge_locale_set_keyword";
+
+extern fn native_supported_calendars(
+    dst:     u8[:],
+    out_len: i64&,
+) -> i32 = "icu_bridge_supported_calendars";
+extern fn native_supported_collations(
+    dst:     u8[:],
+    out_len: i64&,
+) -> i32 = "icu_bridge_supported_collations";
+extern fn native_supported_currencies(
+    dst:     u8[:],
+    out_len: i64&,
+) -> i32 = "icu_bridge_supported_currencies";
+extern fn native_supported_numbering_systems(
+    dst:     u8[:],
+    out_len: i64&,
+) -> i32 = "icu_bridge_supported_numbering_systems";
+extern fn native_supported_time_zones(
+    dst:     u8[:],
+    out_len: i64&,
+) -> i32 = "icu_bridge_supported_time_zones";
 
 extern fn native_collator_open(
     locale:             const u8[:],
@@ -49,12 +90,16 @@ extern fn native_collator_compare(
     out_cmp: i32&,
 ) -> i32 = "icu_bridge_collator_compare";
 
-extern fn native_number_format_open(
+extern fn native_number_format_open_v3(
     locale:                 const u8[:],
     style:                  i32,
     currency:               const u8[:],
     currency_display:       i32,
+    currency_sign:          i32,
+    unit:                   const u8[:],
+    unit_display:           i32,
     notation:               i32,
+    compact_display:        i32,
     grouping:               i32,
     min_integer_digits:     i32,
     min_fraction_digits:    i32,
@@ -62,8 +107,12 @@ extern fn native_number_format_open(
     min_significant_digits: i32,
     max_significant_digits: i32,
     sign_display:           i32,
+    rounding_mode:          i32,
+    rounding_increment:     i32,
+    trailing_zero_display:  i32,
+    numbering_system:       const u8[:],
     out_handle:             u32&,
-) -> i32 = "icu_bridge_number_format_open";
+) -> i32 = "icu_bridge_number_format_open_v3";
 extern fn native_number_format_close(handle: u32) = "icu_bridge_number_format_close";
 extern fn native_number_format_f64(
     handle:  u32,
@@ -77,6 +126,60 @@ extern fn native_number_format_i64(
     dst:     u8[:],
     out_len: i64&,
 ) -> i32 = "icu_bridge_number_format_i64";
+extern fn native_number_format_decimal(
+    handle:        u32,
+    ascii_decimal: const u8[:],
+    dst:           u8[:],
+    out_len:       i64&,
+) -> i32 = "icu_bridge_number_format_decimal";
+extern fn native_number_format_to_parts(
+    handle:        u32,
+    value:         f64,
+    dst:           u8[:],
+    out_text_len:  i64&,
+    parts:         FormatPart[:],
+    out_parts_len: i64&,
+) -> i32 = "icu_bridge_number_format_to_parts";
+extern fn native_number_format_decimal_to_parts(
+    handle:        u32,
+    ascii_decimal: const u8[:],
+    dst:           u8[:],
+    out_text_len:  i64&,
+    parts:         FormatPart[:],
+    out_parts_len: i64&,
+) -> i32 = "icu_bridge_number_format_decimal_to_parts";
+extern fn native_number_format_range(
+    handle:  u32,
+    start:   f64,
+    end:     f64,
+    dst:     u8[:],
+    out_len: i64&,
+) -> i32 = "icu_bridge_number_format_range";
+extern fn native_number_format_range_to_parts(
+    handle:        u32,
+    start:         f64,
+    end:           f64,
+    dst:           u8[:],
+    out_text_len:  i64&,
+    parts:         FormatPart[:],
+    out_parts_len: i64&,
+) -> i32 = "icu_bridge_number_format_range_to_parts";
+extern fn native_number_format_decimal_range(
+    handle:    u32,
+    start_dec: const u8[:],
+    end_dec:   const u8[:],
+    dst:       u8[:],
+    out_len:   i64&,
+) -> i32 = "icu_bridge_number_format_decimal_range";
+extern fn native_number_format_decimal_range_to_parts(
+    handle:        u32,
+    start_dec:     const u8[:],
+    end_dec:       const u8[:],
+    dst:           u8[:],
+    out_text_len:  i64&,
+    parts:         FormatPart[:],
+    out_parts_len: i64&,
+) -> i32 = "icu_bridge_number_format_decimal_range_to_parts";
 
 extern fn native_datetime_open(
     locale:              const u8[:],
@@ -94,6 +197,30 @@ extern fn native_datetime_format(
     dst:      u8[:],
     out_len:  i64&,
 ) -> i32 = "icu_bridge_datetime_format";
+extern fn native_datetime_format_to_parts(
+    handle:        u32,
+    epoch_ms:      f64,
+    dst:           u8[:],
+    out_text_len:  i64&,
+    parts:         FormatPart[:],
+    out_parts_len: i64&,
+) -> i32 = "icu_bridge_datetime_format_to_parts";
+extern fn native_datetime_format_range(
+    handle:   u32,
+    start_ms: f64,
+    end_ms:   f64,
+    dst:      u8[:],
+    out_len:  i64&,
+) -> i32 = "icu_bridge_datetime_format_range";
+extern fn native_datetime_format_range_to_parts(
+    handle:        u32,
+    start_ms:      f64,
+    end_ms:        f64,
+    dst:           u8[:],
+    out_text_len:  i64&,
+    parts:         FormatPart[:],
+    out_parts_len: i64&,
+) -> i32 = "icu_bridge_datetime_format_range_to_parts";
 extern fn native_time_zone_offset_ms(
     time_zone:     const u8[:],
     epoch_ms:      f64,
@@ -111,6 +238,30 @@ extern fn native_plural_rules_select(
     value:        f64,
     out_category: i32&,
 ) -> i32 = "icu_bridge_plural_rules_select";
+extern fn native_plural_rules_categories(
+    handle:  u32,
+    dst:     u8[:],
+    out_len: i64&,
+) -> i32 = "icu_bridge_plural_rules_categories";
+extern fn native_plural_rules_select_formatted(
+    pr_handle:    u32,
+    nf_handle:    u32,
+    value:        f64,
+    out_category: i32&,
+) -> i32 = "icu_bridge_plural_rules_select_formatted";
+extern fn native_plural_rules_select_formatted_decimal(
+    pr_handle:     u32,
+    nf_handle:     u32,
+    ascii_decimal: const u8[:],
+    out_category:  i32&,
+) -> i32 = "icu_bridge_plural_rules_select_formatted_decimal";
+extern fn native_plural_rules_select_range(
+    pr_handle:    u32,
+    nf_handle:    u32,
+    start:        f64,
+    end:          f64,
+    out_category: i32&,
+) -> i32 = "icu_bridge_plural_rules_select_range";
 
 extern fn native_relative_time_open(
     locale:       const u8[:],
@@ -126,6 +277,15 @@ extern fn native_relative_time_format(
     dst:     u8[:],
     out_len: i64&,
 ) -> i32 = "icu_bridge_relative_time_format";
+extern fn native_relative_time_format_to_parts(
+    handle:        u32,
+    value:         f64,
+    unit:          i32,
+    dst:           u8[:],
+    out_text_len:  i64&,
+    parts:         FormatPart[:],
+    out_parts_len: i64&,
+) -> i32 = "icu_bridge_relative_time_format_to_parts";
 
 extern fn native_list_format_open(
     locale:     const u8[:],
@@ -141,12 +301,28 @@ extern fn native_list_format_packed(
     dst:          u8[:],
     out_len:      i64&,
 ) -> i32 = "icu_bridge_list_format_packed";
+extern fn native_list_format_packed_to_parts(
+    handle:        u32,
+    packed_items:  const u8[:],
+    item_lengths:  const i64[:],
+    dst:           u8[:],
+    out_text_len:  i64&,
+    parts:         FormatPart[:],
+    out_parts_len: i64&,
+) -> i32 = "icu_bridge_list_format_packed_to_parts";
 
 extern fn native_display_names_open(
     locale:     const u8[:],
     style:      i32,
     out_handle: u32&,
 ) -> i32 = "icu_bridge_display_names_open";
+extern fn native_display_names_open_ext(
+    locale:           const u8[:],
+    style:            i32,
+    language_display: i32,
+    fallback_none:    i32,
+    out_handle:       u32&,
+) -> i32 = "icu_bridge_display_names_open_ext";
 extern fn native_display_names_close(handle: u32) = "icu_bridge_display_names_close";
 extern fn native_display_names_of(
     handle:  u32,

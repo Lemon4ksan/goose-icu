@@ -78,12 +78,103 @@ struct Collator {
     handle: u32 = 0,
 }
 
+// ---- FormatPart (shared by formatToParts & formatRangeToParts) -------------
+
+const PART_LITERAL:            u8 = 0;
+const PART_INTEGER:            u8 = 1;
+const PART_FRACTION:           u8 = 2;
+const PART_DECIMAL:            u8 = 3;
+const PART_GROUP:              u8 = 4;
+const PART_PLUS_SIGN:          u8 = 5;
+const PART_MINUS_SIGN:         u8 = 6;
+const PART_PERCENT_SIGN:       u8 = 7;
+const PART_CURRENCY:           u8 = 8;
+const PART_EXPONENT_SEPARATOR: u8 = 9;
+const PART_EXPONENT_MINUS:     u8 = 10;
+const PART_EXPONENT_INTEGER:   u8 = 11;
+const PART_COMPACT:            u8 = 12;
+const PART_UNIT:               u8 = 13;
+const PART_NAN:                u8 = 14;
+const PART_INFINITY:           u8 = 15;
+const PART_APPROXIMATELY_SIGN: u8 = 16;
+const PART_ERA:                u8 = 20;
+const PART_YEAR:               u8 = 21;
+const PART_MONTH:              u8 = 22;
+const PART_DAY:                u8 = 23;
+const PART_WEEKDAY:            u8 = 24;
+const PART_DAY_PERIOD:         u8 = 25;
+const PART_HOUR:               u8 = 26;
+const PART_MINUTE:             u8 = 27;
+const PART_SECOND:             u8 = 28;
+const PART_FRACTIONAL_SECOND:  u8 = 29;
+const PART_TIME_ZONE_NAME:     u8 = 30;
+const PART_RELATED_YEAR:       u8 = 31;
+const PART_YEAR_NAME:          u8 = 32;
+const PART_ELEMENT:            u8 = 40;
+
+const PART_SOURCE_SHARED: u8 = 0;
+const PART_SOURCE_START:  u8 = 1;
+const PART_SOURCE_END:    u8 = 2;
+
+struct FormatPart {
+    kind:     u8  = 0,
+    source:   u8  = 0,
+    reserved: u16 = 0,
+    start:    u32 = 0,
+    end:      u32 = 0,
+}
+
+fn format_part_name(kind: u8) -> const u8[:] {
+    return match kind {
+        1 => "integer",
+        2 => "fraction",
+        3 => "decimal",
+        4 => "group",
+        5 => "plusSign",
+        6 => "minusSign",
+        7 => "percentSign",
+        8 => "currency",
+        9 => "exponentSeparator",
+        10 => "exponentMinusSign",
+        11 => "exponentInteger",
+        12 => "compact",
+        13 => "unit",
+        14 => "nan",
+        15 => "infinity",
+        16 => "approximatelySign",
+        20 => "era",
+        21 => "year",
+        22 => "month",
+        23 => "day",
+        24 => "weekday",
+        25 => "dayPeriod",
+        26 => "hour",
+        27 => "minute",
+        28 => "second",
+        29 => "fractionalSecond",
+        30 => "timeZoneName",
+        31 => "relatedYear",
+        32 => "yearName",
+        40 => "element",
+        _ => "literal",
+    };
+}
+
+fn format_part_source_name(source: u8) -> const u8[:] {
+    return match source {
+        1 => "startRange",
+        2 => "endRange",
+        _ => "shared",
+    };
+}
+
 // ---- NumberFormat types ----------------------------------------------------
 
 enum NumberStyle {
     Decimal,
     Currency,
     Percent,
+    Unit,
 }
 
 enum CurrencyDisplay {
@@ -93,12 +184,28 @@ enum CurrencyDisplay {
     Name,
 }
 
+enum CurrencySign {
+    Standard,
+    Accounting,
+}
+
+enum UnitDisplay {
+    Short,
+    Long,
+    Narrow,
+}
+
 enum NumberNotation {
     Standard,
     Scientific,
     Engineering,
     CompactShort,
     CompactLong,
+}
+
+enum CompactDisplay {
+    Short,
+    Long,
 }
 
 enum NumberGrouping {
@@ -116,18 +223,43 @@ enum SignDisplay {
     Accounting,
 }
 
+enum RoundingMode {
+    HalfExpand,
+    Ceil,
+    Floor,
+    Expand,
+    Trunc,
+    HalfCeil,
+    HalfFloor,
+    HalfTrunc,
+    HalfEven,
+}
+
+enum TrailingZeroDisplay {
+    Auto,
+    StripIfInteger,
+}
+
 struct NumberFormatOptions {
-    style:                  NumberStyle     = NumberStyle.Decimal,
-    currency:               const u8[:]     = "",
-    currency_display:       CurrencyDisplay = CurrencyDisplay.Symbol,
-    notation:               NumberNotation  = NumberNotation.Standard,
-    grouping:               NumberGrouping  = NumberGrouping.Auto,
-    min_integer_digits:     i32             = -1,
-    min_fraction_digits:    i32             = -1,
-    max_fraction_digits:    i32             = -1,
-    min_significant_digits: i32             = -1,
-    max_significant_digits: i32             = -1,
-    sign_display:           SignDisplay     = SignDisplay.Auto,
+    style:                  NumberStyle         = NumberStyle.Decimal,
+    currency:               const u8[:]         = "",
+    currency_display:       CurrencyDisplay     = CurrencyDisplay.Symbol,
+    currency_sign:          CurrencySign        = CurrencySign.Standard,
+    unit:                   const u8[:]         = "",
+    unit_display:           UnitDisplay         = UnitDisplay.Short,
+    notation:               NumberNotation      = NumberNotation.Standard,
+    compact_display:        CompactDisplay      = CompactDisplay.Short,
+    grouping:               NumberGrouping      = NumberGrouping.Auto,
+    min_integer_digits:     i32                 = -1,
+    min_fraction_digits:    i32                 = -1,
+    max_fraction_digits:    i32                 = -1,
+    min_significant_digits: i32                 = -1,
+    max_significant_digits: i32                 = -1,
+    sign_display:           SignDisplay         = SignDisplay.Auto,
+    rounding_mode:          RoundingMode        = RoundingMode.HalfExpand,
+    rounding_increment:     i32                 = 1,
+    trailing_zero_display:  TrailingZeroDisplay = TrailingZeroDisplay.Auto,
+    numbering_system:       const u8[:]         = "",
 }
 
 struct NumberFormat {
@@ -249,12 +381,30 @@ enum DisplayNameKind {
     Script,
     Currency,
     Locale,
+    Calendar,
+    DateTimeField,
 }
 
 enum DisplayNameStyle {
     Long,
     Short,
     Narrow,
+}
+
+enum LanguageDisplay {
+    Dialect,
+    Standard,
+}
+
+enum DisplayNameFallback {
+    Code,
+    None,
+}
+
+struct DisplayNamesOptions {
+    style:            DisplayNameStyle    = DisplayNameStyle.Long,
+    language_display: LanguageDisplay     = LanguageDisplay.Dialect,
+    fallback:         DisplayNameFallback = DisplayNameFallback.Code,
 }
 
 struct DisplayNames {
