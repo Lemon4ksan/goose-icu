@@ -1,0 +1,223 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  lint-and-licensing:
+    name: Lint and license check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Check SPDX license headers
+        run: |
+          python tools/licensing.py --check
+
+      - name: Install Goose and verify formatting
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential gcc curl ca-certificates
+          curl -sSL --retry 5 --retry-delay 2 --retry-connrefused https://github.com/aardappel/goose/releases/download/v2026.4/goose-v2026.4-linux-x64.tar.gz | sudo tar -xz -C /opt
+          sudo ln -sf /opt/goose-v2026.4-linux-x64/goose /usr/local/bin/goose
+          goose format --check .
+          goose format --check examples/ecma402_demo.goose
+
+  c-shims:
+    name: Compile C11 shims
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install gcc and clang
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential gcc clang
+
+      - name: Compile C11 shims with gcc
+        run: |
+          for f in shim/icu_bridge.c shim/icu_format.c; do
+            gcc -std=c11 -O2 -Wall -Wextra -Werror -c "$f" -o /tmp/goose_icu_gcc.o
+          done
+          rm -f /tmp/goose_icu_gcc.o
+
+      - name: Compile C11 shims with clang
+        run: |
+          for f in shim/icu_bridge.c shim/icu_format.c; do
+            clang -std=c11 -O2 -Wall -Wextra -Werror -c "$f" -o /tmp/goose_icu_clang.o
+          done
+          rm -f /tmp/goose_icu_clang.o
+
+  cross-platform:
+    name: Cross-platform (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Set up Goose toolchain and ICU runtime (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential gcc curl ca-certificates libicu-dev
+          curl -sSL --retry 5 --retry-delay 2 --retry-connrefused https://github.com/aardappel/goose/releases/download/v2026.4/goose-v2026.4-linux-x64.tar.gz | sudo tar -xz -C /opt
+          sudo ln -sf /opt/goose-v2026.4-linux-x64/goose /usr/local/bin/goose
+
+      - name: Set up Goose toolchain (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          ARCH="$(uname -m)"
+          if [ "$ARCH" = "arm64" ]; then
+            PKG="goose-v2026.4-macos-arm64"
+          else
+            PKG="goose-v2026.4-macos-x64"
+          fi
+          mkdir -p "$HOME/.local/goose"
+          curl -sSL --retry 5 --retry-delay 2 --retry-connrefused "https://github.com/aardappel/goose/releases/download/v2026.4/${PKG}.tar.gz" | tar -xz -C "$HOME/.local/goose"
+          GOOSE_BIN="$(find "$HOME/.local/goose" -type f -name goose | head -n 1)"
+          chmod +x "$GOOSE_BIN"
+          echo "$(dirname "$GOOSE_BIN")" >> "$GITHUB_PATH"
+
+      - name: Set up Goose toolchain (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (Test-Path "C:\msys64\ucrt64\bin\gcc.exe") {
+            Add-Content -Path $env:GITHUB_PATH -Value "C:\msys64\ucrt64\bin"
+          } elseif (Test-Path "C:\msys64\mingw64\bin\gcc.exe") {
+            Add-Content -Path $env:GITHUB_PATH -Value "C:\msys64\mingw64\bin"
+          }
+          $zip = Join-Path $env:RUNNER_TEMP "goose-v2026.4-windows-x64.zip"
+          $dst = Join-Path $env:RUNNER_TEMP "goose-v2026.4"
+          curl.exe -sSL --retry 5 --retry-delay 2 --retry-connrefused -o $zip https://github.com/aardappel/goose/releases/download/v2026.4/goose-v2026.4-windows-x64.zip
+          Expand-Archive -Path $zip -DestinationPath $dst -Force
+          $bin = Get-ChildItem -Path $dst -Recurse -Filter "goose.exe" | Select-Object -First 1
+          if (-not $bin) { throw "goose.exe not found in release archive" }
+          Add-Content -Path $env:GITHUB_PATH -Value $bin.DirectoryName
+          Add-Content -Path $env:GITHUB_ENV -Value "GOOSE_CC=gcc"
+
+      - name: Compile C11 shims
+        shell: bash
+        run: |
+          CC_BIN="gcc"
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            CC_BIN="clang"
+          fi
+          mkdir -p .lit/cache/shim_check
+          for f in shim/icu_bridge.c shim/icu_format.c; do
+            "$CC_BIN" -std=c11 -O2 -Wall -Wextra -Werror -c "$f" -o ".lit/cache/shim_check/$(basename "$f" .c).o"
+          done
+          rm -rf .lit/cache/shim_check
+
+      - name: Typecheck package and example
+        shell: bash
+        run: |
+          goose check icu.goose
+          goose check examples/ecma402_demo.goose
+
+      - name: External consumer smoke test (JIT and AOT)
+        shell: bash
+        run: |
+          REPO_DIR="$(pwd)"
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            REPO_DIR="$(pwd -W)"
+          fi
+          CC_FLAG="--cc gcc"
+          EXT=""
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            CC_FLAG="--cc clang"
+          elif [ "${{ runner.os }}" = "Windows" ]; then
+            EXT=".exe"
+          fi
+          TMP_DIR="${RUNNER_TEMP:-/tmp}/icu_consumer_smoke"
+          rm -rf "$TMP_DIR"
+          mkdir -p "$TMP_DIR"
+
+          cat > "$TMP_DIR/use_icu.goose" <<EOF
+          import std;
+          import icu from "${REPO_DIR}";
+          fn main() {
+              assert(icu::is_available());
+              var buf: u8[64] = [0; 64];
+              let n, err = icu::canonicalize_locale("en_us", buf[..]);
+              assert(err == icu::IcuError.Ok);
+              assert(n == 5);
+              print("ICU_CONSUMER_OK");
+          }
+          EOF
+
+          echo "=== JIT use_icu ==="
+          goose ${CC_FLAG} "$TMP_DIR/use_icu.goose"
+          echo "=== AOT use_icu ==="
+          goose build ${CC_FLAG} -O2 -o "$TMP_DIR/use_icu${EXT}" "$TMP_DIR/use_icu.goose"
+          "$TMP_DIR/use_icu${EXT}"
+          rm -rf "$TMP_DIR"
+
+      - name: Build and run example
+        shell: bash
+        run: |
+          CC_FLAG="--cc gcc"
+          EXT=""
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            CC_FLAG="--cc clang"
+          elif [ "${{ runner.os }}" = "Windows" ]; then
+            EXT=".exe"
+          fi
+          mkdir -p bin
+          goose build ${CC_FLAG} -O2 -o "bin/ecma402_demo${EXT}" examples/ecma402_demo.goose
+          "./bin/ecma402_demo${EXT}"
+
+      - name: Download goose-lit v0.1.0 and run quality gates and LIT suites
+        shell: bash
+        run: |
+          LIT_DIR="${RUNNER_TEMP:-/tmp}/goose-lit-bin"
+          rm -rf "$LIT_DIR"
+          mkdir -p "$LIT_DIR"
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            curl -sSL --retry 5 --retry-delay 2 --retry-connrefused https://github.com/Lemon4ksan/goose-lit/releases/download/v0.1.0/goose-lit-v0.1.0-linux-x64.tar.gz | tar -xz -C "$LIT_DIR"
+            LIT_BIN="$LIT_DIR/goose-lit"
+            chmod +x "$LIT_BIN"
+          elif [ "${{ runner.os }}" = "macOS" ]; then
+            curl -sSL --retry 5 --retry-delay 2 --retry-connrefused https://github.com/Lemon4ksan/goose-lit/releases/download/v0.1.0/goose-lit-v0.1.0-macos-arm64.tar.gz | tar -xz -C "$LIT_DIR"
+            LIT_BIN="$LIT_DIR/goose-lit"
+            chmod +x "$LIT_BIN"
+          else
+            curl -sSL --retry 5 --retry-delay 2 --retry-connrefused -o "$LIT_DIR/lit.zip" https://github.com/Lemon4ksan/goose-lit/releases/download/v0.1.0/goose-lit-v0.1.0-windows-x64.zip
+            python -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$LIT_DIR/lit.zip" "$LIT_DIR"
+            LIT_BIN="$LIT_DIR/goose-lit.exe"
+          fi
+          "$LIT_BIN" sloc . --smells --include-tests
+          "$LIT_BIN" crap . --threshold 25.0
+          "$LIT_BIN" tests

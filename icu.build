@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Lemon4ksan
+
+// goose-icu package build sidecar: compiles the C11 dynamic System ICU bridge.
+// System ICU shared libraries (`icu.dll` on Windows, `libicuuc`/`libicui18n`
+// on Linux, `libicucore.dylib` on macOS) are loaded dynamically at runtime
+// with zero link-time ICU SDK headers or import libraries.
+c_sources_windows = [
+    "shim/icu_bridge.c",
+    "shim/icu_format.c",
+];
+c_sources_linux = [
+    "shim/icu_bridge.c",
+    "shim/icu_format.c",
+];
+c_sources_macos = [
+    "shim/icu_bridge.c",
+    "shim/icu_format.c",
+];
+c_libs_linux = ["dl"];
+c_flags_cc = ["-std=c11", "-Wall", "-Wextra", "-Werror"];
+c_flags_cc_windows = ["-std=c11", "-Wall", "-Wextra", "-Werror", "-mstackrealign", "-Wl,--stack,4194304"];
+c_flags_msvc = ["/std:c11"];
+exclude = ["scratch", "vendor", "tools", "examples"];
