@@ -1204,7 +1204,7 @@ int32_t icu_bridge_supported_collations(IcuBytesRw dst, int64_t *out_len) {
         if (ICU_U_FAILURE(ec) || s == NULL) {
             break;
         }
-        if (len <= 0 || strcmp(s, "standard") == 0 || strcmp(s, "search") == 0) {
+        if (len <= 0 || strcmp(s, "standard") == 0 || strncmp(s, "search", 6) == 0) {
             continue;
         }
         const char *canon = s;
@@ -1214,7 +1214,7 @@ int32_t icu_bridge_supported_collations(IcuBytesRw dst, int64_t *out_len) {
                 canon = m;
             }
         }
-        if (strcmp(canon, "standard") == 0 || strcmp(canon, "search") == 0) {
+        if (strcmp(canon, "standard") == 0 || strncmp(canon, "search", 6) == 0) {
             continue;
         }
         if (!strlist_push(&sl, canon, strlen(canon))) {
@@ -1236,8 +1236,7 @@ int32_t icu_bridge_supported_currencies(IcuBytesRw dst, int64_t *out_len) {
         return ICU_ERR_UNAVAILABLE;
     }
     UErrorCode ec = ICU_U_ZERO_ERROR;
-    void      *en = api->ucurr_openISOCurrencies(
-        (uint32_t)(ICU_UCURR_COMMON | ICU_UCURR_NON_DEPRECATED), &ec);
+    void      *en = api->ucurr_openISOCurrencies(0x7FFFFFFFu, &ec);
     if (ICU_U_FAILURE(ec) || en == NULL) {
         return ICU_ERR_INTERNAL;
     }
@@ -1250,6 +1249,19 @@ int32_t icu_bridge_supported_currencies(IcuBytesRw dst, int64_t *out_len) {
         }
         if (len != 3) {
             continue;
+        }
+        // Only include currencies that have an actual localized display name
+        // so Intl.supportedValuesOf("currency") matches DisplayNames(fallback:"none").
+        if (api->ucurr_getName != NULL) {
+            UChar        cu[4] = {(UChar)(uint8_t)s[0], (UChar)(uint8_t)s[1], (UChar)(uint8_t)s[2], 0};
+            UBool        ic    = 0;
+            int32_t      rlen  = 0;
+            UErrorCode   ec2   = ICU_U_ZERO_ERROR;
+            const UChar *rn    = api->ucurr_getName(cu, "en_US", ICU_UCURR_LONG_NAME, &ic, &rlen, &ec2);
+            if (ICU_U_FAILURE(ec2) || rn == NULL ||
+                (rlen == 3 && rn[0] == cu[0] && rn[1] == cu[1] && rn[2] == cu[2])) {
+                continue;
+            }
         }
         if (!strlist_push(&sl, s, 3)) {
             api->uenum_close(en);
@@ -1308,6 +1320,13 @@ int32_t icu_bridge_supported_numbering_systems(IcuBytesRw dst, int64_t *out_len)
     return rc;
 }
 
+static int is_excluded_ecma_timezone(const char *s) {
+    return strcmp(s, "Etc/Unknown") == 0 ||
+           strcmp(s, "Etc/UTC") == 0 ||
+           strcmp(s, "Etc/GMT") == 0 ||
+           strcmp(s, "Factory") == 0;
+}
+
 int32_t icu_bridge_supported_time_zones(IcuBytesRw dst, int64_t *out_len) {
     const IcuApi *api = icu_internal_api();
     if (!api->loaded || api->uenum_next == NULL || api->uenum_close == NULL) {
@@ -1340,7 +1359,7 @@ int32_t icu_bridge_supported_time_zones(IcuBytesRw dst, int64_t *out_len) {
         if (ICU_U_FAILURE(ec) || s == NULL) {
             break;
         }
-        if (len <= 0 || strcmp(s, "Etc/Unknown") == 0) {
+        if (len <= 0 || is_excluded_ecma_timezone(s)) {
             continue;
         }
         if (!is_precanon && api->ucal_getCanonicalTimeZoneID != NULL) {
@@ -1364,7 +1383,7 @@ int32_t icu_bridge_supported_time_zones(IcuBytesRw dst, int64_t *out_len) {
                 cbuf[i] = (char)(out_u16[i] & 0x7Fu);
             }
             cbuf[cn] = '\0';
-            if (strcmp(cbuf, "Etc/Unknown") == 0) {
+            if (is_excluded_ecma_timezone(cbuf)) {
                 continue;
             }
             if (!strlist_push(&sl, cbuf, (size_t)cn)) {
@@ -1473,6 +1492,7 @@ int32_t icu_bridge_collator_open(
     }
 
     ec = ICU_U_ZERO_ERROR;
+    api->ucol_setAttribute(coll, ICU_UCOL_NORMALIZATION_MODE, ICU_UCOL_ON, &ec);
     api->ucol_setAttribute(coll, ICU_UCOL_STRENGTH, strength, &ec);
     api->ucol_setAttribute(coll, ICU_UCOL_CASE_LEVEL, case_level, &ec);
     api->ucol_setAttribute(

@@ -74,6 +74,7 @@ fn sign_display_code(s: SignDisplay) -> i32 {
         ExceptZero => 2,
         Never => 3,
         Accounting => 4,
+        Negative => 5,
     };
 }
 

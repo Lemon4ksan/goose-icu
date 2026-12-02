@@ -147,12 +147,14 @@ fn test_supported_values_of(t: lit::T&) {
         sub.assert_true(lines_contain(buf[..n_col], "phonebk"), "collations has phonebk");
         sub.assert_true(!lines_contain(buf[..n_col], "standard"), "collations excludes standard");
         sub.assert_true(!lines_contain(buf[..n_col], "search"), "collations excludes search");
+        sub.assert_true(!lines_contain(buf[..n_col], "searchjl"), "collations excludes searchjl");
 
         let n_cur, e_cur = icu::supported_currencies(buf[..]);
         sub.assert_true(e_cur == icu::IcuError.Ok && n_cur > 400, "supported_currencies ok");
         sub.assert_true(lines_contain(buf[..n_cur], "USD"), "currencies has USD");
         sub.assert_true(lines_contain(buf[..n_cur], "EUR"), "currencies has EUR");
         sub.assert_true(lines_contain(buf[..n_cur], "JPY"), "currencies has JPY");
+        sub.assert_true(lines_contain(buf[..n_cur], "ADP"), "currencies has ADP (matches DisplayNames)");
 
         let n_nu, e_nu = icu::supported_numbering_systems(buf[..]);
         sub.assert_true(e_nu == icu::IcuError.Ok && n_nu > 100, "supported_numbering_systems ok");
@@ -164,7 +166,10 @@ fn test_supported_values_of(t: lit::T&) {
         sub.assert_true(e_tz == icu::IcuError.Ok && n_tz > 2000, "supported_time_zones ok");
         sub.assert_true(lines_contain(buf[..n_tz], "UTC"), "time_zones has UTC");
         sub.assert_true(lines_contain(buf[..n_tz], "America/New_York"), "time_zones has America/New_York");
+        sub.assert_true(lines_contain(buf[..n_tz], "Etc/GMT+1"), "time_zones has Etc/GMT+1");
         sub.assert_true(!lines_contain(buf[..n_tz], "Etc/Unknown"), "time_zones excludes Etc/Unknown");
+        sub.assert_true(!lines_contain(buf[..n_tz], "Etc/UTC"), "time_zones excludes Etc/UTC");
+        sub.assert_true(!lines_contain(buf[..n_tz], "Etc/GMT"), "time_zones excludes Etc/GMT");
     };
 }
 
@@ -238,6 +243,36 @@ fn test_number_format_v3_and_parts(t: lit::T&) {
         defer icu::number_format_close(nf_arab);
         let n5, f5 = icu::number_format_i64(nf_arab, 123, buf[..]);
         sub.assert_true(f5 == icu::IcuError.Ok && bytes_eq(buf[..n5], "١٢٣"), "arab digits 123");
+
+        // HalfExpand default (not HalfEven) + maxSignificantDigits=2: 1.25 -> 1.3.
+        var nf_he, e6 = icu::number_format_open(
+            "en-US",
+            icu::NumberFormatOptions {
+                max_significant_digits: 2,
+                rounding_mode:          icu::RoundingMode.HalfExpand,
+                ..
+            },
+        );
+        sub.assert_true(e6 == icu::IcuError.Ok, "halfExpand maxSig=2 open");
+        defer icu::number_format_close(nf_he);
+        let n6, f6 = icu::number_format_f64(nf_he, 1.25, buf[..]);
+        sub.assert_true(f6 == icu::IcuError.Ok && bytes_eq(buf[..n6], "1.3"), "HalfExpand 1.25 -> 1.3");
+
+        // SignDisplay.Negative suppresses '-' on negative values rounding to 0.
+        var nf_neg, e7 = icu::number_format_open(
+            "en-US",
+            icu::NumberFormatOptions {
+                max_fraction_digits: 2,
+                sign_display:        icu::SignDisplay.Negative,
+                ..
+            },
+        );
+        sub.assert_true(e7 == icu::IcuError.Ok, "signDisplay Negative open");
+        defer icu::number_format_close(nf_neg);
+        let n7a, f7a = icu::number_format_f64(nf_neg, -0.0001, buf[..]);
+        sub.assert_true(f7a == icu::IcuError.Ok && bytes_eq(buf[..n7a], "0"), "Negative -0.0001 -> 0");
+        let n7b, f7b = icu::number_format_f64(nf_neg, -5.0, buf[..]);
+        sub.assert_true(f7b == icu::IcuError.Ok && bytes_eq(buf[..n7b], "-5"), "Negative -5 -> -5");
     };
 
     t.run("NumberFormat BigInt decimal, formatToParts, and formatRangeToParts") { sub: lit::T& =>
@@ -389,6 +424,40 @@ fn test_datetime_reltime_list_parts(t: lit::T&) {
             }
         }
         sub.assert_true(saw_start && saw_end, "datetime range has startRange and endRange");
+
+        // Chinese calendar emits PART_YEAR_NAME (not PART_TIME_ZONE_NAME) for cyclic year name.
+        var dtf_zh, e_zh = icu::datetime_open(
+            "zh-u-ca-chinese",
+            icu::DateTimeFormatOptions {
+                time_zone:  "UTC",
+                date_style: icu::DateTimeStyle.Full,
+                ..
+            },
+        );
+        sub.assert_true(e_zh == icu::IcuError.Ok, "zh chinese datetime open");
+        defer icu::datetime_close(dtf_zh);
+        let ztl, zpl, zpe = icu::datetime_format_to_parts(dtf_zh, jan1, buf[..], parts[..]);
+        sub.assert_true(zpe == icu::IcuError.Ok && parts_cover_text(parts[..zpl], ztl), "zh parts ok");
+        var saw_year_name = false;
+        var saw_related_year = false;
+        for &p in parts[..zpl] {
+            if p.kind == icu::PART_YEAR_NAME {
+                saw_year_name = true;
+            } else if p.kind == icu::PART_RELATED_YEAR {
+                saw_related_year = true;
+            }
+        }
+        sub.assert_true(saw_year_name && saw_related_year, "zh chinese has relatedYear + yearName");
+
+        // Collator canonical equivalence (UCOL_NORMALIZATION_MODE = ON):
+        // "\u00e4\u0323" (C3 A4 CC A3) == "a\u0323\u0308" (61 CC A3 CC 88).
+        var col_eq, e_col = icu::collator_open("en-US");
+        sub.assert_true(e_col == icu::IcuError.Ok, "collator canon open");
+        defer icu::collator_close(col_eq);
+        let eq_a: u8[4] = [0xC3, 0xA4, 0xCC, 0xA3];
+        let eq_b: u8[5] = [0x61, 0xCC, 0xA3, 0xCC, 0x88];
+        let cmp_eq, ec_eq = icu::collator_compare(col_eq, eq_a[..], eq_b[..]);
+        sub.assert_true(ec_eq == icu::IcuError.Ok && cmp_eq == 0, "canonical equivalent strings == 0");
     };
 
     t.run("RelativeTimeFormat and ListFormat formatToParts") { sub: lit::T& =>

@@ -221,6 +221,7 @@ enum SignDisplay {
     ExceptZero,
     Never,
     Accounting,
+    Negative,
 }
 
 enum RoundingMode {

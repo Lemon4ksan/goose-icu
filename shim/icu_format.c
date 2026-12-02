@@ -183,10 +183,10 @@ static uint8_t map_date_field(int32_t field) {
         case 17:
         case 23:
         case 29:
-        case 30:
         case 31:
         case 32:
         case 33: return ICU_PART_TIME_ZONE_NAME;
+        case 30: return ICU_PART_YEAR_NAME;
         case 34: return ICU_PART_RELATED_YEAR;
         default: return ICU_PART_LITERAL;
     }
@@ -711,11 +711,12 @@ static int32_t build_number_skeleton_v3(
     if (rounding_mode < 0 || rounding_mode > 8) {
         return ICU_ERR_INVALID_ARG;
     }
-    if (rounding_mode != 0) {
-        skel_append_cstr(sb, k_rmodes[rounding_mode]);
-    }
+    // Always emit the rounding mode explicitly because ICU defaults to half-even,
+    // whereas ECMA-402 defaults to halfExpand (rounding-mode-half-up).
+    skel_append_cstr(sb, k_rmodes[rounding_mode]);
 
     // Sign display + currency_sign (0=Standard, 1=Accounting)
+    // sign_display: 0=Auto, 1=Always, 2=ExceptZero, 3=Never, 4=Accounting, 5=Negative
     if (currency_sign != 0 && currency_sign != 1) {
         return ICU_ERR_INVALID_ARG;
     }
@@ -726,6 +727,8 @@ static int32_t build_number_skeleton_v3(
         skel_append_cstr(sb, use_acct ? "sign-accounting-except-zero" : "sign-except-zero");
     } else if (sign_display == 3) {
         skel_append_cstr(sb, "sign-never");
+    } else if (sign_display == 5) {
+        skel_append_cstr(sb, use_acct ? "sign-accounting-negative" : "sign-negative");
     } else if (sign_display == 4 || (sign_display == 0 && use_acct)) {
         skel_append_cstr(sb, "sign-accounting");
     } else if (sign_display != 0) {
