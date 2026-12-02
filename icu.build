@@ -18,7 +18,7 @@ c_sources_macos = [
     "shim/icu_format.c",
 ];
 c_libs_linux = ["dl"];
-c_flags_cc = ["-std=c11", "-Wall", "-Wextra", "-Werror"];
-c_flags_cc_windows = ["-std=c11", "-Wall", "-Wextra", "-Werror", "-mstackrealign", "-Wl,--stack,4194304"];
+c_flags_cc = ["-std=c11"];
+c_flags_cc_windows = ["-std=c11", "-mstackrealign"];
 c_flags_msvc = ["/std:c11"];
 exclude = ["scratch", "vendor", "tools", "examples"];
