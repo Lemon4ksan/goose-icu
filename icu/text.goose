@@ -95,3 +95,73 @@ fn to_lower(locale: const u8[:], src: const u8[:], dst: u8[:]) -> i64, IcuError 
     let rc = native_to_lower(locale, src, dst, out_len);
     return out_len, error_from_code(rc);
 }
+
+// ---- ECMA-262 RegExp Unicode properties and simple case folding ------------
+
+const REGEXP_PROP_NONE:       u8 = 0;
+const REGEXP_PROP_GC_MASK:    u8 = 1;
+const REGEXP_PROP_SCRIPT:     u8 = 2;
+const REGEXP_PROP_SCRIPT_EXT: u8 = 3;
+const REGEXP_PROP_SPECIAL:    u8 = 4;
+const REGEXP_PROP_BINARY:     u8 = 5;
+const REGEXP_PROP_STRINGS:    u8 = 6;
+
+const REGEXP_MATCH_NEG:      u8 = 0x01;
+const REGEXP_MATCH_ICASE:    u8 = 0x02;
+const REGEXP_MATCH_VMODE:    u8 = 0x04;
+const REGEXP_MATCH_BACKWARD: u8 = 0x08;
+
+// Validates and resolves an ECMA-262 RegExp Unicode property expression
+// (`\p{...}` / `\P{...}`) into `(kind, val, ok)`.
+// When `allow_strings` is true (`/v` mode), also resolves ECMA-262 Table 68
+// binary properties of strings (`REGEXP_PROP_STRINGS`).
+fn regexp_prop_lookup(expr: const u8[:], allow_strings: bool) -> u8, u32, bool {
+    var kind: u8  = 0;
+    var val:  u32 = 0;
+    let ok = native_regexp_prop_lookup(expr, if allow_strings { 1 } else { 0 }, kind, val);
+    return kind, val, ok != 0;
+}
+
+// Tests whether code point `cp` matches a resolved Unicode property under
+// `match_flags` (`REGEXP_MATCH_NEG | REGEXP_MATCH_ICASE | REGEXP_MATCH_VMODE`).
+inline fn regexp_prop_match(kind: u8, val: u32, cp: u32, match_flags: u8) -> bool {
+    return native_regexp_prop_match(kind, val, cp, match_flags) != 0;
+}
+
+// Tests whether UTF-8 string `s` is a member of ECMA-262 property of strings `sp_id`.
+inline fn regexp_str_prop_contains(sp_id: u32, s: const u8[:], icase: bool) -> bool {
+    return native_regexp_str_prop_contains(sp_id, s, if icase { 1 } else { 0 }) != 0;
+}
+
+// Returns a bitmask of matching code-point lengths (`1..16`) for property of
+// strings `sp_id` at byte offset `pos` in `input`. Pass `REGEXP_MATCH_BACKWARD`
+// and/or `REGEXP_MATCH_ICASE` in `match_flags`.
+inline fn regexp_str_prop_lengths(
+    sp_id:       u32,
+    input:       const u8[:],
+    pos:         i64,
+    match_flags: u8,
+) -> u32 {
+    return native_regexp_str_prop_lengths(
+        sp_id,
+        input,
+        pos,
+        if (match_flags & REGEXP_MATCH_BACKWARD) != 0 { 1 } else { 0 },
+        if (match_flags & REGEXP_MATCH_ICASE) != 0 { 1 } else { 0 },
+    );
+}
+
+// Returns Unicode simple case folding (`u_foldCase(..., U_FOLD_CASE_DEFAULT)`) of `cp`.
+inline fn fold_case(cp: u32) -> u32 {
+    return native_fold_case(cp);
+}
+
+// Tests whether `cp` is a valid ECMAScript Unicode `ID_Start` (plus `$` / `_`).
+inline fn is_id_start(cp: u32) -> bool {
+    return native_is_id_start(cp) != 0;
+}
+
+// Tests whether `cp` is a valid ECMAScript Unicode `ID_Continue` (plus `$` / ZWNJ / ZWJ).
+inline fn is_id_continue(cp: u32) -> bool {
+    return native_is_id_continue(cp) != 0;
+}

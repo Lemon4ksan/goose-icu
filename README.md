@@ -42,7 +42,7 @@ report the exact required byte length alongside `IcuError.BufferTooSmall` when
 | Date/time and time zones | [`icu/datetime.goose`](icu/datetime.goose): `DateTimeFormat` with IANA time zones, `date_style`/`time_style`, CLDR skeletons, verbatim patterns, and `time_zone_offset_ms` (raw + DST). |
 | Plural rules and relative time | [`icu/plurals_reltime.goose`](icu/plurals_reltime.goose): `PluralRules` (cardinal and ordinal -> `"zero" | "one" | "two" | "few" | "many" | "other"`) and `RelativeTimeFormat` (`Long`/`Short`/`Narrow`, `Always`/`Auto`). |
 | Lists and display names | [`icu/list_display.goose`](icu/list_display.goose): `ListFormat` (`Conjunction`/`Disjunction`/`Unit` x `Long`/`Short`/`Narrow`) and `DisplayNames` (`Language`/`Region`/`Script`/`Currency`/`Locale`). |
-| Segmentation, normalization, case | [`icu/text.goose`](icu/text.goose): UAX #29 `Segmenter` (`Grapheme`/`Word`/`Sentence` with UTF-8 byte offsets and `is_word_like`), `normalize`/`is_normalized` (`Nfc`/`Nfd`/`Nfkc`/`Nfkd`), and locale-aware `to_upper`/`to_lower`. |
+| Segmentation, normalization, case, Unicode properties | [`icu/text.goose`](icu/text.goose): UAX #29 `Segmenter` (`Grapheme`/`Word`/`Sentence` with UTF-8 byte offsets and `is_word_like`), `normalize`/`is_normalized` (`Nfc`/`Nfd`/`Nfkc`/`Nfkd`), locale-aware `to_upper`/`to_lower`, ECMA-262 RegExp Unicode property escapes (`regexp_prop_lookup`, `regexp_prop_match`), `/v` Properties of Strings (`regexp_str_prop_lengths`, `regexp_str_prop_contains`), simple case folding (`fold_case`), and `is_id_start`/`is_id_continue`. |
 
 ## Quick start
 

@@ -260,6 +260,24 @@ enum {
     ICU_UBRK_WORD_NONE_LIMIT = 100
 };
 
+// RegExp Unicode property kinds returned by icu_bridge_regexp_prop_lookup.
+enum {
+    ICU_RE_PROP_NONE       = 0,
+    ICU_RE_PROP_GC_MASK    = 1,
+    ICU_RE_PROP_SCRIPT     = 2,
+    ICU_RE_PROP_SCRIPT_EXT = 3,
+    ICU_RE_PROP_SPECIAL    = 4,
+    ICU_RE_PROP_BINARY     = 5,
+    ICU_RE_PROP_STRINGS    = 6
+};
+
+// RegExp Unicode property match flags for icu_bridge_regexp_prop_match.
+enum {
+    ICU_RE_MATCH_NEG   = 0x01,
+    ICU_RE_MATCH_ICASE = 0x02,
+    ICU_RE_MATCH_VMODE = 0x04
+};
+
 // ============================================================================
 // Dynamic System ICU function pointer table
 // ============================================================================
@@ -467,6 +485,30 @@ typedef int32_t (*Fn_unorm2_normalize)(
 typedef UBool (*Fn_unorm2_isNormalized)(
     const void *norm2, const UChar *src, int32_t len, UErrorCode *ec);
 
+typedef int32_t (*Fn_u_getPropertyEnum)(const char *alias);
+typedef int32_t (*Fn_u_getPropertyValueEnum)(int32_t property, const char *alias);
+typedef const char *(*Fn_u_getPropertyValueName)(
+    int32_t property, int32_t value, int32_t nameChoice);
+typedef UBool (*Fn_u_hasBinaryProperty)(int32_t c, int32_t which);
+typedef int32_t (*Fn_u_getIntPropertyValue)(int32_t c, int32_t which);
+typedef int8_t (*Fn_u_charType)(int32_t c);
+typedef UBool (*Fn_uscript_hasScript)(int32_t c, int32_t sc);
+typedef int32_t (*Fn_u_foldCase)(int32_t c, uint32_t options);
+typedef int32_t (*Fn_u_toupper)(int32_t c);
+typedef int32_t (*Fn_u_tolower)(int32_t c);
+typedef int32_t (*Fn_u_totitle)(int32_t c);
+typedef void *(*Fn_uset_openEmpty)(void);
+typedef void *(*Fn_uset_openPattern)(
+    const UChar *pattern, int32_t patternLength, UErrorCode *ec);
+typedef void (*Fn_uset_close)(void *set);
+typedef void (*Fn_uset_freeze)(void *set);
+typedef void (*Fn_uset_applyIntPropertyValue)(
+    void *set, int32_t prop, int32_t value, UErrorCode *ec);
+typedef int32_t (*Fn_uset_size)(const void *set);
+typedef UBool (*Fn_uset_contains)(const void *set, int32_t c);
+typedef UBool (*Fn_uset_containsString)(
+    const void *set, const UChar *str, int32_t strLen);
+
 typedef struct {
     int          loaded;
     IcuLibHandle lib_uc;
@@ -616,6 +658,30 @@ typedef struct {
     Fn_unorm2_getInstance         unorm2_getNFKDInstance;
     Fn_unorm2_normalize           unorm2_normalize;
     Fn_unorm2_isNormalized        unorm2_isNormalized;
+
+    Fn_u_getPropertyEnum          u_getPropertyEnum;
+    Fn_u_getPropertyValueEnum     u_getPropertyValueEnum;
+    Fn_u_getPropertyValueName     u_getPropertyValueName;
+    Fn_u_hasBinaryProperty        u_hasBinaryProperty;
+    Fn_u_getIntPropertyValue      u_getIntPropertyValue;
+    Fn_u_charType                 u_charType;
+    Fn_uscript_hasScript          uscript_hasScript;
+    Fn_u_foldCase                 u_foldCase;
+    Fn_u_toupper                  u_toupper;
+    Fn_u_tolower                  u_tolower;
+    Fn_u_totitle                  u_totitle;
+    Fn_uset_openEmpty             uset_openEmpty;
+    Fn_uset_openPattern           uset_openPattern;
+    Fn_uset_close                 uset_close;
+    Fn_uset_freeze                uset_freeze;
+    Fn_uset_applyIntPropertyValue uset_applyIntPropertyValue;
+    Fn_uset_size                  uset_size;
+    Fn_uset_contains              uset_contains;
+    Fn_uset_containsString        uset_containsString;
+
+    int32_t                       prop_script;
+    int32_t                       prop_id_start;
+    int32_t                       prop_id_continue;
 } IcuApi;
 
 // ============================================================================

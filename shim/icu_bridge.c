@@ -295,6 +295,35 @@ static void icu_do_init(void) {
     ICU_LOAD_UC(unorm2_normalize, "unorm2_normalize");
     ICU_LOAD_UC(unorm2_isNormalized, "unorm2_isNormalized");
 
+    ICU_LOAD_UC(u_getPropertyEnum, "u_getPropertyEnum");
+    ICU_LOAD_UC(u_getPropertyValueEnum, "u_getPropertyValueEnum");
+    ICU_LOAD_UC(u_getPropertyValueName, "u_getPropertyValueName");
+    ICU_LOAD_UC(u_hasBinaryProperty, "u_hasBinaryProperty");
+    ICU_LOAD_UC(u_getIntPropertyValue, "u_getIntPropertyValue");
+    ICU_LOAD_UC(u_charType, "u_charType");
+    ICU_LOAD_UC(uscript_hasScript, "uscript_hasScript");
+    ICU_LOAD_UC(u_foldCase, "u_foldCase");
+    ICU_LOAD_UC(u_toupper, "u_toupper");
+    ICU_LOAD_UC(u_tolower, "u_tolower");
+    ICU_LOAD_UC(u_totitle, "u_totitle");
+    ICU_LOAD_UC(uset_openEmpty, "uset_openEmpty");
+    ICU_LOAD_UC(uset_openPattern, "uset_openPattern");
+    ICU_LOAD_UC(uset_close, "uset_close");
+    ICU_LOAD_UC(uset_freeze, "uset_freeze");
+    ICU_LOAD_UC(uset_applyIntPropertyValue, "uset_applyIntPropertyValue");
+    ICU_LOAD_UC(uset_size, "uset_size");
+    ICU_LOAD_UC(uset_contains, "uset_contains");
+    ICU_LOAD_UC(uset_containsString, "uset_containsString");
+
+    g_api.prop_script      = -1;
+    g_api.prop_id_start    = -1;
+    g_api.prop_id_continue = -1;
+    if (g_api.u_getPropertyEnum != NULL) {
+        g_api.prop_script      = g_api.u_getPropertyEnum("Script");
+        g_api.prop_id_start    = g_api.u_getPropertyEnum("ID_Start");
+        g_api.prop_id_continue = g_api.u_getPropertyEnum("ID_Continue");
+    }
+
     if (g_api.u_getVersion != NULL && g_api.uloc_getDefault != NULL) {
         g_api.loaded = 1;
     }
@@ -1913,4 +1942,936 @@ int32_t icu_bridge_to_upper(
 int32_t icu_bridge_to_lower(
     IcuBytesRo locale, IcuBytesRo src, IcuBytesRw dst, int64_t *out_len) {
     return icu_case_map(0, locale, src, dst, out_len);
+}
+
+// ============================================================================
+// 5. ECMA-262 RegExp Unicode properties, /v string properties, and case folding
+// ============================================================================
+
+typedef struct {
+    const char *name;
+    uint32_t    mask;
+} IcuGcEntry;
+
+// Exact ECMA-262 Table 67 General_Category value names and aliases mapped to
+// ICU UCharCategory bitmasks (`1u << u_charType(cp)`).
+static const IcuGcEntry k_ecma_gc_table[] = {
+    {"C",                     0x00078001u},
+    {"Other",                 0x00078001u},
+    {"Cc",                    0x00008000u},
+    {"Control",               0x00008000u},
+    {"cntrl",                 0x00008000u},
+    {"Cf",                    0x00010000u},
+    {"Format",                0x00010000u},
+    {"Cn",                    0x00000001u},
+    {"Unassigned",            0x00000001u},
+    {"Co",                    0x00020000u},
+    {"Private_Use",           0x00020000u},
+    {"Cs",                    0x00040000u},
+    {"Surrogate",             0x00040000u},
+    {"L",                     0x0000003Eu},
+    {"Letter",                0x0000003Eu},
+    {"LC",                    0x0000000Eu},
+    {"Cased_Letter",          0x0000000Eu},
+    {"Ll",                    0x00000004u},
+    {"Lowercase_Letter",      0x00000004u},
+    {"Lm",                    0x00000010u},
+    {"Modifier_Letter",       0x00000010u},
+    {"Lo",                    0x00000020u},
+    {"Other_Letter",          0x00000020u},
+    {"Lt",                    0x00000008u},
+    {"Titlecase_Letter",      0x00000008u},
+    {"Lu",                    0x00000002u},
+    {"Uppercase_Letter",      0x00000002u},
+    {"M",                     0x000001C0u},
+    {"Mark",                  0x000001C0u},
+    {"Combining_Mark",        0x000001C0u},
+    {"Mc",                    0x00000100u},
+    {"Spacing_Mark",          0x00000100u},
+    {"Me",                    0x00000080u},
+    {"Enclosing_Mark",        0x00000080u},
+    {"Mn",                    0x00000040u},
+    {"Nonspacing_Mark",       0x00000040u},
+    {"N",                     0x00000E00u},
+    {"Number",                0x00000E00u},
+    {"Nd",                    0x00000200u},
+    {"Decimal_Number",        0x00000200u},
+    {"digit",                 0x00000200u},
+    {"Nl",                    0x00000400u},
+    {"Letter_Number",         0x00000400u},
+    {"No",                    0x00000800u},
+    {"Other_Number",          0x00000800u},
+    {"P",                     0x30F80000u},
+    {"Punctuation",           0x30F80000u},
+    {"punct",                 0x30F80000u},
+    {"Pc",                    0x00400000u},
+    {"Connector_Punctuation", 0x00400000u},
+    {"Pd",                    0x00080000u},
+    {"Dash_Punctuation",      0x00080000u},
+    {"Pe",                    0x00200000u},
+    {"Close_Punctuation",     0x00200000u},
+    {"Pf",                    0x20000000u},
+    {"Final_Punctuation",     0x20000000u},
+    {"Pi",                    0x10000000u},
+    {"Initial_Punctuation",   0x10000000u},
+    {"Po",                    0x00800000u},
+    {"Other_Punctuation",     0x00800000u},
+    {"Ps",                    0x00100000u},
+    {"Open_Punctuation",      0x00100000u},
+    {"S",                     0x0F000000u},
+    {"Symbol",                0x0F000000u},
+    {"Sc",                    0x02000000u},
+    {"Currency_Symbol",       0x02000000u},
+    {"Sk",                    0x04000000u},
+    {"Modifier_Symbol",       0x04000000u},
+    {"Sm",                    0x01000000u},
+    {"Math_Symbol",           0x01000000u},
+    {"So",                    0x08000000u},
+    {"Other_Symbol",          0x08000000u},
+    {"Z",                     0x00007000u},
+    {"Separator",             0x00007000u},
+    {"Zl",                    0x00002000u},
+    {"Line_Separator",        0x00002000u},
+    {"Zp",                    0x00004000u},
+    {"Paragraph_Separator",   0x00004000u},
+    {"Zs",                    0x00001000u},
+    {"Space_Separator",       0x00001000u}
+};
+
+typedef struct {
+    const char *alias;
+    const char *canonical;
+} IcuBinPropEntry;
+
+// Exact ECMA-262 Table 66 Binary Unicode Properties and their aliases.
+// Non-ECMA properties (Age, Block, Composition_Exclusion, Other_*, etc.) are
+// intentionally excluded so RegExp compilation rejects them with SyntaxError.
+static const IcuBinPropEntry k_ecma_bin_props[] = {
+    {"ASCII_Hex_Digit",              "ASCII_Hex_Digit"},
+    {"AHex",                         "ASCII_Hex_Digit"},
+    {"Alphabetic",                   "Alphabetic"},
+    {"Alpha",                        "Alphabetic"},
+    {"Bidi_Control",                 "Bidi_Control"},
+    {"Bidi_C",                       "Bidi_Control"},
+    {"Bidi_Mirrored",                "Bidi_Mirrored"},
+    {"Bidi_M",                       "Bidi_Mirrored"},
+    {"Case_Ignorable",               "Case_Ignorable"},
+    {"CI",                           "Case_Ignorable"},
+    {"Cased",                        "Cased"},
+    {"Changes_When_Casefolded",      "Changes_When_Casefolded"},
+    {"CWCF",                         "Changes_When_Casefolded"},
+    {"Changes_When_Casemapped",      "Changes_When_Casemapped"},
+    {"CWCM",                         "Changes_When_Casemapped"},
+    {"Changes_When_Lowercased",      "Changes_When_Lowercased"},
+    {"CWL",                          "Changes_When_Lowercased"},
+    {"Changes_When_NFKC_Casefolded", "Changes_When_NFKC_Casefolded"},
+    {"CWKCF",                        "Changes_When_NFKC_Casefolded"},
+    {"Changes_When_Titlecased",      "Changes_When_Titlecased"},
+    {"CWT",                          "Changes_When_Titlecased"},
+    {"Changes_When_Uppercased",      "Changes_When_Uppercased"},
+    {"CWU",                          "Changes_When_Uppercased"},
+    {"Dash",                         "Dash"},
+    {"Default_Ignorable_Code_Point", "Default_Ignorable_Code_Point"},
+    {"DI",                           "Default_Ignorable_Code_Point"},
+    {"Deprecated",                   "Deprecated"},
+    {"Dep",                          "Deprecated"},
+    {"Diacritic",                    "Diacritic"},
+    {"Dia",                          "Diacritic"},
+    {"Emoji",                        "Emoji"},
+    {"Emoji_Component",              "Emoji_Component"},
+    {"EComp",                        "Emoji_Component"},
+    {"Emoji_Modifier",               "Emoji_Modifier"},
+    {"EMod",                         "Emoji_Modifier"},
+    {"Emoji_Modifier_Base",          "Emoji_Modifier_Base"},
+    {"EBase",                        "Emoji_Modifier_Base"},
+    {"Emoji_Presentation",           "Emoji_Presentation"},
+    {"EPres",                        "Emoji_Presentation"},
+    {"Extended_Pictographic",        "Extended_Pictographic"},
+    {"ExtPict",                      "Extended_Pictographic"},
+    {"Extender",                     "Extender"},
+    {"Ext",                          "Extender"},
+    {"Grapheme_Base",                "Grapheme_Base"},
+    {"Gr_Base",                      "Grapheme_Base"},
+    {"Grapheme_Extend",              "Grapheme_Extend"},
+    {"Gr_Ext",                       "Grapheme_Extend"},
+    {"Hex_Digit",                    "Hex_Digit"},
+    {"Hex",                          "Hex_Digit"},
+    {"IDS_Binary_Operator",          "IDS_Binary_Operator"},
+    {"IDSB",                         "IDS_Binary_Operator"},
+    {"IDS_Trinary_Operator",         "IDS_Trinary_Operator"},
+    {"IDST",                         "IDS_Trinary_Operator"},
+    {"ID_Continue",                  "ID_Continue"},
+    {"IDC",                          "ID_Continue"},
+    {"ID_Start",                     "ID_Start"},
+    {"IDS",                          "ID_Start"},
+    {"Ideographic",                  "Ideographic"},
+    {"Ideo",                         "Ideographic"},
+    {"Join_Control",                 "Join_Control"},
+    {"Join_C",                       "Join_Control"},
+    {"Logical_Order_Exception",      "Logical_Order_Exception"},
+    {"LOE",                          "Logical_Order_Exception"},
+    {"Lowercase",                    "Lowercase"},
+    {"Lower",                        "Lowercase"},
+    {"Math",                         "Math"},
+    {"Noncharacter_Code_Point",      "Noncharacter_Code_Point"},
+    {"NChar",                        "Noncharacter_Code_Point"},
+    {"Pattern_Syntax",               "Pattern_Syntax"},
+    {"Pat_Syn",                      "Pattern_Syntax"},
+    {"Pattern_White_Space",          "Pattern_White_Space"},
+    {"Pat_WS",                       "Pattern_White_Space"},
+    {"Quotation_Mark",               "Quotation_Mark"},
+    {"QMark",                        "Quotation_Mark"},
+    {"Radical",                      "Radical"},
+    {"Regional_Indicator",           "Regional_Indicator"},
+    {"RI",                           "Regional_Indicator"},
+    {"Sentence_Terminal",            "Sentence_Terminal"},
+    {"STerm",                        "Sentence_Terminal"},
+    {"Soft_Dotted",                  "Soft_Dotted"},
+    {"SD",                           "Soft_Dotted"},
+    {"Terminal_Punctuation",         "Terminal_Punctuation"},
+    {"Term",                         "Terminal_Punctuation"},
+    {"Unified_Ideograph",            "Unified_Ideograph"},
+    {"UIdeo",                        "Unified_Ideograph"},
+    {"Uppercase",                    "Uppercase"},
+    {"Upper",                        "Uppercase"},
+    {"Variation_Selector",           "Variation_Selector"},
+    {"VS",                           "Variation_Selector"},
+    {"White_Space",                  "White_Space"},
+    {"WSpace",                       "White_Space"},
+    {"space",                        "White_Space"},
+    {"XID_Continue",                 "XID_Continue"},
+    {"XIDC",                         "XID_Continue"},
+    {"XID_Start",                    "XID_Start"},
+    {"XIDS",                         "XID_Start"}
+};
+
+// Exact ECMA-262 Table 68 Binary Unicode Properties of Strings (/v only).
+enum {
+    ICU_STR_PROP_COUNT = 7
+};
+
+static const char *const k_ecma_str_props[ICU_STR_PROP_COUNT] = {
+    "Basic_Emoji",
+    "Emoji_Keycap_Sequence",
+    "RGI_Emoji_Modifier_Sequence",
+    "RGI_Emoji_Flag_Sequence",
+    "RGI_Emoji_Tag_Sequence",
+    "RGI_Emoji_ZWJ_Sequence",
+    "RGI_Emoji"
+};
+
+static const int32_t k_str_prop_max_cps[ICU_STR_PROP_COUNT] = {
+    2, 3, 2, 2, 7, 16, 16
+};
+
+static void   *g_str_prop_sets[ICU_STR_PROP_COUNT];
+static uint8_t g_script_valid_cache[512];
+
+#ifdef _WIN32
+static INIT_ONCE g_str_prop_once = INIT_ONCE_STATIC_INIT;
+#else
+static atomic_int g_str_prop_state = 0;
+#endif
+
+static void icu_init_str_prop_sets_do(void) {
+    const IcuApi *api = icu_internal_api();
+    if (!api->loaded || api->uset_openPattern == NULL || api->uset_freeze == NULL) {
+        return;
+    }
+    for (int i = 0; i < ICU_STR_PROP_COUNT; i++) {
+        const char *name = k_ecma_str_props[i];
+        UChar       pat[64];
+        int32_t     pos = 0;
+        pat[pos++] = (UChar)'[';
+        pat[pos++] = (UChar)':';
+        for (size_t k = 0; name[k] != '\0' && pos < 60; k++) {
+            pat[pos++] = (UChar)(uint8_t)name[k];
+        }
+        pat[pos++] = (UChar)':';
+        pat[pos++] = (UChar)']';
+        UErrorCode ec = ICU_U_ZERO_ERROR;
+        void      *s  = api->uset_openPattern(pat, pos, &ec);
+        if (ICU_U_SUCCESS(ec) && s != NULL) {
+            api->uset_freeze(s);
+            g_str_prop_sets[i] = s;
+        } else if (s != NULL && api->uset_close != NULL) {
+            api->uset_close(s);
+        }
+    }
+}
+
+#ifdef _WIN32
+static BOOL CALLBACK icu_win32_str_prop_cb(PINIT_ONCE once, PVOID param, PVOID *ctx) {
+    (void)once;
+    (void)param;
+    (void)ctx;
+    icu_init_str_prop_sets_do();
+    return TRUE;
+}
+#endif
+
+static const void *icu_get_str_prop_set(uint32_t sp_id) {
+    if (sp_id >= (uint32_t)ICU_STR_PROP_COUNT) {
+        return NULL;
+    }
+#ifdef _WIN32
+    InitOnceExecuteOnce(&g_str_prop_once, icu_win32_str_prop_cb, NULL, NULL);
+#else
+    int state = atomic_load_explicit(&g_str_prop_state, memory_order_acquire);
+    if (state != 2) {
+        int expected = 0;
+        if (atomic_compare_exchange_strong(&g_str_prop_state, &expected, 1)) {
+            icu_init_str_prop_sets_do();
+            atomic_store_explicit(&g_str_prop_state, 2, memory_order_release);
+        } else {
+            while (atomic_load_explicit(&g_str_prop_state, memory_order_acquire) != 2) {
+            }
+        }
+    }
+#endif
+    return g_str_prop_sets[sp_id];
+}
+
+static int icu_lookup_gc_mask(const char *val, uint32_t *out_mask) {
+    size_t n = sizeof(k_ecma_gc_table) / sizeof(k_ecma_gc_table[0]);
+    for (size_t i = 0; i < n; i++) {
+        if (strcmp(k_ecma_gc_table[i].name, val) == 0) {
+            *out_mask = k_ecma_gc_table[i].mask;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int icu_script_has_codepoints(const IcuApi *api, int32_t sc) {
+    if (sc < 0) {
+        return 0;
+    }
+    if (sc < 512 && g_script_valid_cache[sc] != 0) {
+        return g_script_valid_cache[sc] == 2;
+    }
+    if (api->uset_openEmpty == NULL || api->uset_applyIntPropertyValue == NULL ||
+        api->uset_size == NULL || api->uset_close == NULL || api->prop_script < 0) {
+        return 0;
+    }
+    void *u = api->uset_openEmpty();
+    if (u == NULL) {
+        return 0;
+    }
+    UErrorCode ec = ICU_U_ZERO_ERROR;
+    api->uset_applyIntPropertyValue(u, api->prop_script, sc, &ec);
+    int valid = (ICU_U_SUCCESS(ec) && api->uset_size(u) > 0) ? 1 : 0;
+    api->uset_close(u);
+    if (sc < 512) {
+        g_script_valid_cache[sc] = valid ? 2u : 1u;
+    }
+    return valid;
+}
+
+static int icu_lookup_script_strict(const IcuApi *api, const char *val, uint32_t *out_sc) {
+    if (api->prop_script < 0 || api->u_getPropertyValueEnum == NULL ||
+        api->u_getPropertyValueName == NULL) {
+        return 0;
+    }
+    int32_t sc = api->u_getPropertyValueEnum(api->prop_script, val);
+    if (sc < 0) {
+        return 0;
+    }
+    // Enforce exact case-sensitive ECMA-262 alias matching (no loose matching).
+    int exact = 0;
+    for (int32_t choice = 0; choice <= 3; choice++) {
+        const char *nm = api->u_getPropertyValueName(api->prop_script, sc, choice);
+        if (nm != NULL && strcmp(nm, val) == 0) {
+            exact = 1;
+            break;
+        }
+    }
+    if (!exact) {
+        return 0;
+    }
+    if (!icu_script_has_codepoints(api, sc)) {
+        return 0;
+    }
+    *out_sc = (uint32_t)sc;
+    return 1;
+}
+
+int32_t icu_bridge_regexp_prop_lookup(
+    IcuBytesRo expr, int32_t allow_strings, uint8_t *out_kind, uint32_t *out_val) {
+    if (out_kind == NULL || out_val == NULL || !icu_internal_bytes_ro_valid(expr)) {
+        return 0;
+    }
+    *out_kind = ICU_RE_PROP_NONE;
+    *out_val  = 0u;
+    if (expr.len <= 0 || expr.len > 127) {
+        return 0;
+    }
+    const IcuApi *api = icu_internal_api();
+    if (!api->loaded || api->u_getPropertyEnum == NULL || api->u_charType == NULL) {
+        return 0;
+    }
+
+    char    buf[128];
+    int64_t eq_pos = -1;
+    for (int64_t i = 0; i < expr.len; i++) {
+        uint8_t c = expr.data[i];
+        if (c == '=') {
+            if (eq_pos >= 0) {
+                return 0;
+            }
+            eq_pos = i;
+            buf[i] = '\0';
+        } else if (is_ascii_alnum(c) || c == '_') {
+            buf[i] = (char)c;
+        } else {
+            return 0;
+        }
+    }
+    buf[expr.len] = '\0';
+
+    if (eq_pos >= 0) {
+        if (eq_pos == 0 || eq_pos + 1 >= expr.len) {
+            return 0;
+        }
+        const char *key = buf;
+        const char *val = buf + eq_pos + 1;
+        if (strcmp(key, "General_Category") == 0 || strcmp(key, "gc") == 0) {
+            uint32_t mask = 0u;
+            if (icu_lookup_gc_mask(val, &mask)) {
+                *out_kind = ICU_RE_PROP_GC_MASK;
+                *out_val  = mask;
+                return 1;
+            }
+            return 0;
+        }
+        if (strcmp(key, "Script") == 0 || strcmp(key, "sc") == 0) {
+            uint32_t sc = 0u;
+            if (icu_lookup_script_strict(api, val, &sc)) {
+                *out_kind = ICU_RE_PROP_SCRIPT;
+                *out_val  = sc;
+                return 1;
+            }
+            return 0;
+        }
+        if (strcmp(key, "Script_Extensions") == 0 || strcmp(key, "scx") == 0) {
+            uint32_t sc = 0u;
+            if (icu_lookup_script_strict(api, val, &sc)) {
+                *out_kind = ICU_RE_PROP_SCRIPT_EXT;
+                *out_val  = sc;
+                return 1;
+            }
+            return 0;
+        }
+        return 0;
+    }
+
+    // Lone General_Category value.
+    uint32_t gc_mask = 0u;
+    if (icu_lookup_gc_mask(buf, &gc_mask)) {
+        *out_kind = ICU_RE_PROP_GC_MASK;
+        *out_val  = gc_mask;
+        return 1;
+    }
+
+    // Special ECMA-262 binary properties (Any, ASCII, Assigned).
+    if (strcmp(buf, "Any") == 0) {
+        *out_kind = ICU_RE_PROP_SPECIAL;
+        *out_val  = 0u;
+        return 1;
+    }
+    if (strcmp(buf, "ASCII") == 0) {
+        *out_kind = ICU_RE_PROP_SPECIAL;
+        *out_val  = 1u;
+        return 1;
+    }
+    if (strcmp(buf, "Assigned") == 0) {
+        *out_kind = ICU_RE_PROP_SPECIAL;
+        *out_val  = 2u;
+        return 1;
+    }
+
+    // Normative ECMA-262 Table 66 binary properties.
+    size_t bin_n = sizeof(k_ecma_bin_props) / sizeof(k_ecma_bin_props[0]);
+    for (size_t i = 0; i < bin_n; i++) {
+        if (strcmp(k_ecma_bin_props[i].alias, buf) == 0) {
+            int32_t uprop = api->u_getPropertyEnum(k_ecma_bin_props[i].canonical);
+            if (uprop >= 0) {
+                *out_kind = ICU_RE_PROP_BINARY;
+                *out_val  = (uint32_t)uprop;
+                return 1;
+            }
+            return 0;
+        }
+    }
+
+    // Normative ECMA-262 Table 68 binary properties of strings (/v only).
+    if (allow_strings != 0) {
+        for (uint32_t i = 0; i < (uint32_t)ICU_STR_PROP_COUNT; i++) {
+            if (strcmp(k_ecma_str_props[i], buf) == 0) {
+                if (icu_get_str_prop_set(i) != NULL) {
+                    *out_kind = ICU_RE_PROP_STRINGS;
+                    *out_val  = i;
+                    return 1;
+                }
+                return 0;
+            }
+        }
+    }
+    return 0;
+}
+
+static int icu_raw_prop_match(
+    const IcuApi *api, uint8_t kind, uint32_t val, uint32_t cp) {
+    if (cp > 0x10FFFFu) {
+        return 0;
+    }
+    if (kind == ICU_RE_PROP_GC_MASK) {
+        int8_t cat = api->u_charType((int32_t)cp);
+        return (cat >= 0 && cat < 32 && (((1u << (uint32_t)cat) & val) != 0u)) ? 1 : 0;
+    }
+    if (kind == ICU_RE_PROP_SCRIPT) {
+        if (api->u_getIntPropertyValue == NULL || api->prop_script < 0) {
+            return 0;
+        }
+        return api->u_getIntPropertyValue((int32_t)cp, api->prop_script) == (int32_t)val ? 1 : 0;
+    }
+    if (kind == ICU_RE_PROP_SCRIPT_EXT) {
+        if (api->uscript_hasScript == NULL) {
+            return 0;
+        }
+        return api->uscript_hasScript((int32_t)cp, (int32_t)val) ? 1 : 0;
+    }
+    if (kind == ICU_RE_PROP_SPECIAL) {
+        if (val == 0u) {
+            return 1;
+        }
+        if (val == 1u) {
+            return cp <= 0x7Fu ? 1 : 0;
+        }
+        if (val == 2u) {
+            return api->u_charType((int32_t)cp) != 0 ? 1 : 0;
+        }
+        return 0;
+    }
+    if (kind == ICU_RE_PROP_BINARY) {
+        if (api->u_hasBinaryProperty == NULL) {
+            return 0;
+        }
+        return api->u_hasBinaryProperty((int32_t)cp, (int32_t)val) ? 1 : 0;
+    }
+    if (kind == ICU_RE_PROP_STRINGS) {
+        const void *s = icu_get_str_prop_set(val);
+        if (s == NULL || api->uset_contains == NULL) {
+            return 0;
+        }
+        return api->uset_contains(s, (int32_t)cp) ? 1 : 0;
+    }
+    return 0;
+}
+
+static int icu_check_raw_cand(
+    const IcuApi *api, uint8_t kind, uint32_t val, uint32_t c, int invert_raw) {
+    int m = icu_raw_prop_match(api, kind, val, c);
+    return invert_raw ? !m : m;
+}
+
+static int icu_any_in_fold_closure(
+    const IcuApi *api, uint8_t kind, uint32_t val, uint32_t cp, int invert_raw) {
+    if (icu_check_raw_cand(api, kind, val, cp, invert_raw)) {
+        return 1;
+    }
+    if (api->u_foldCase == NULL) {
+        return 0;
+    }
+    uint32_t fc = (uint32_t)api->u_foldCase((int32_t)cp, 0u);
+    if (fc != cp && icu_check_raw_cand(api, kind, val, fc, invert_raw)) {
+        return 1;
+    }
+    if (api->u_toupper != NULL) {
+        uint32_t uc = (uint32_t)api->u_toupper((int32_t)fc);
+        if (uc != cp && uc != fc && icu_check_raw_cand(api, kind, val, uc, invert_raw)) {
+            return 1;
+        }
+    }
+    if (api->u_tolower != NULL) {
+        uint32_t lc = (uint32_t)api->u_tolower((int32_t)cp);
+        if (lc != cp && lc != fc && icu_check_raw_cand(api, kind, val, lc, invert_raw)) {
+            return 1;
+        }
+    }
+    if (api->u_totitle != NULL) {
+        uint32_t tc = (uint32_t)api->u_totitle((int32_t)fc);
+        if (tc != cp && tc != fc && icu_check_raw_cand(api, kind, val, tc, invert_raw)) {
+            return 1;
+        }
+    }
+    // Check extra siblings in the 23 multi-member (>2) Unicode simple case-folding classes.
+    uint32_t ex1 = 0u;
+    uint32_t ex2 = 0u;
+    switch (fc) {
+        case 0x006Bu: ex1 = 0x212Au; break;
+        case 0x0073u: ex1 = 0x017Fu; break;
+        case 0x00E5u: ex1 = 0x212Bu; break;
+        case 0x03B2u: ex1 = 0x03D0u; break;
+        case 0x03B5u: ex1 = 0x03F5u; break;
+        case 0x03B8u: ex1 = 0x03D1u; ex2 = 0x03F4u; break;
+        case 0x03B9u: ex1 = 0x0345u; ex2 = 0x1FBEu; break;
+        case 0x03BAu: ex1 = 0x03F0u; break;
+        case 0x03BCu: ex1 = 0x00B5u; break;
+        case 0x03C0u: ex1 = 0x03D6u; break;
+        case 0x03C1u: ex1 = 0x03F1u; break;
+        case 0x03C3u: ex1 = 0x03C2u; break;
+        case 0x03C6u: ex1 = 0x03D5u; break;
+        case 0x03C9u: ex1 = 0x2126u; break;
+        case 0x0432u: ex1 = 0x1C80u; break;
+        case 0x0434u: ex1 = 0x1C81u; break;
+        case 0x043Eu: ex1 = 0x1C82u; break;
+        case 0x0441u: ex1 = 0x1C83u; break;
+        case 0x0442u: ex1 = 0x1C84u; ex2 = 0x1C85u; break;
+        case 0x044Au: ex1 = 0x1C86u; break;
+        case 0x0463u: ex1 = 0x1C87u; break;
+        case 0x1E61u: ex1 = 0x1E9Bu; break;
+        case 0xA64Bu: ex1 = 0x1C88u; break;
+        default: break;
+    }
+    if (ex1 != 0u && ex1 != cp && icu_check_raw_cand(api, kind, val, ex1, invert_raw)) {
+        return 1;
+    }
+    if (ex2 != 0u && ex2 != cp && icu_check_raw_cand(api, kind, val, ex2, invert_raw)) {
+        return 1;
+    }
+    return 0;
+}
+
+int32_t icu_bridge_regexp_prop_match(
+    uint8_t kind, uint32_t val, uint32_t cp, uint8_t match_flags) {
+    const IcuApi *api = icu_internal_api();
+    if (!api->loaded || api->u_charType == NULL) {
+        return 0;
+    }
+    int neg    = (match_flags & ICU_RE_MATCH_NEG) != 0;
+    int icase  = (match_flags & ICU_RE_MATCH_ICASE) != 0;
+    int v_mode = (match_flags & ICU_RE_MATCH_VMODE) != 0;
+    if (!icase) {
+        int m = icu_raw_prop_match(api, kind, val, cp);
+        return neg ? !m : m;
+    }
+    if (!neg) {
+        return icu_any_in_fold_closure(api, kind, val, cp, 0);
+    }
+    if (v_mode) {
+        return !icu_any_in_fold_closure(api, kind, val, cp, 0);
+    }
+    return icu_any_in_fold_closure(api, kind, val, cp, 1);
+}
+
+static int icu_str_prop_contains_u16(
+    const IcuApi *api, const void *set, const UChar *u16, int32_t len, int32_t icase) {
+    if (set == NULL || api->uset_containsString == NULL || len <= 0 || len > 32) {
+        return 0;
+    }
+    if (api->uset_containsString(set, u16, len)) {
+        return 1;
+    }
+    if (!icase || api->u_toupper == NULL) {
+        return 0;
+    }
+    UChar up[32];
+    int   changed = 0;
+    for (int32_t i = 0; i < len; i++) {
+        UChar c = u16[i];
+        if (c < 0xD800u || c > 0xDFFFu) {
+            int32_t u = api->u_toupper((int32_t)c);
+            if (u >= 0 && u <= 0xFFFF && (UChar)u != c) {
+                up[i]   = (UChar)u;
+                changed = 1;
+                continue;
+            }
+        }
+        up[i] = c;
+    }
+    if (!changed) {
+        return 0;
+    }
+    return api->uset_containsString(set, up, len) ? 1 : 0;
+}
+
+static uint32_t icu_decode_utf8_cp_fwd(
+    const uint8_t *data, int64_t len, int64_t pos, int64_t *out_next) {
+    uint32_t b0 = data[pos];
+    if (b0 < 0x80u) {
+        *out_next = pos + 1;
+        return b0;
+    }
+    uint32_t cp   = b0;
+    int64_t  step = 1;
+    if ((b0 & 0xE0u) == 0xC0u && pos + 1 < len) {
+        uint32_t b1 = data[pos + 1];
+        if ((b1 & 0xC0u) == 0x80u) {
+            uint32_t v = ((b0 & 0x1Fu) << 6) | (b1 & 0x3Fu);
+            if (v >= 0x80u) {
+                cp   = v;
+                step = 2;
+            }
+        }
+    } else if ((b0 & 0xF0u) == 0xE0u && pos + 2 < len) {
+        uint32_t b1 = data[pos + 1];
+        uint32_t b2 = data[pos + 2];
+        if ((b1 & 0xC0u) == 0x80u && (b2 & 0xC0u) == 0x80u) {
+            uint32_t v = ((b0 & 0x0Fu) << 12) | ((b1 & 0x3Fu) << 6) | (b2 & 0x3Fu);
+            if (v >= 0x800u) {
+                cp   = v;
+                step = 3;
+            }
+        }
+    } else if ((b0 & 0xF8u) == 0xF0u && pos + 3 < len) {
+        uint32_t b1 = data[pos + 1];
+        uint32_t b2 = data[pos + 2];
+        uint32_t b3 = data[pos + 3];
+        if ((b1 & 0xC0u) == 0x80u && (b2 & 0xC0u) == 0x80u && (b3 & 0xC0u) == 0x80u) {
+            uint32_t v = ((b0 & 0x07u) << 18) | ((b1 & 0x3Fu) << 12) |
+                         ((b2 & 0x3Fu) << 6) | (b3 & 0x3Fu);
+            if (v >= 0x10000u && v <= 0x10FFFFu) {
+                cp   = v;
+                step = 4;
+            }
+        }
+    }
+    // Combine WTF-8 surrogate pairs in Unicode mode.
+    if (cp >= 0xD800u && cp <= 0xDBFFu && pos + step < len) {
+        int64_t  next2 = pos + step;
+        uint32_t lo    = icu_decode_utf8_cp_fwd(data, len, pos + step, &next2);
+        if (lo >= 0xDC00u && lo <= 0xDFFFu) {
+            *out_next = next2;
+            return 0x10000u + ((cp - 0xD800u) << 10) + (lo - 0xDC00u);
+        }
+    }
+    *out_next = pos + step;
+    return cp;
+}
+
+static uint32_t icu_decode_utf8_cp_bwd(
+    const uint8_t *data, int64_t len, int64_t pos, int64_t *out_prev) {
+    int64_t p = pos - 1;
+    if (data[p] < 0x80u) {
+        *out_prev = p;
+        return data[p];
+    }
+    while (p > 0 && (pos - p) < 4 && (data[p] & 0xC0u) == 0x80u) {
+        p -= 1;
+    }
+    int64_t  end_p = p;
+    uint32_t cp    = icu_decode_utf8_cp_fwd(data, len, p, &end_p);
+    if (end_p != pos) {
+        *out_prev = pos - 1;
+        return data[pos - 1];
+    }
+    if (cp >= 0xDC00u && cp <= 0xDFFFu && p > 0) {
+        int64_t  p2 = p - 1;
+        while (p2 > 0 && (p - p2) < 4 && (data[p2] & 0xC0u) == 0x80u) {
+            p2 -= 1;
+        }
+        int64_t  end_p2 = p2;
+        uint32_t hi     = icu_decode_utf8_cp_fwd(data, len, p2, &end_p2);
+        if (end_p2 == p && hi >= 0xD800u && hi <= 0xDBFFu) {
+            *out_prev = p2;
+            return 0x10000u + ((hi - 0xD800u) << 10) + (cp - 0xDC00u);
+        }
+    }
+    *out_prev = p;
+    return cp;
+}
+
+static int32_t icu_append_cp_u16(UChar *dst, int32_t pos, int32_t cap, uint32_t cp) {
+    if (cp <= 0xFFFFu) {
+        if (pos + 1 > cap) {
+            return -1;
+        }
+        dst[pos] = (UChar)cp;
+        return pos + 1;
+    }
+    if (pos + 2 > cap) {
+        return -1;
+    }
+    uint32_t adj = cp - 0x10000u;
+    dst[pos]     = (UChar)(0xD800u | (adj >> 10));
+    dst[pos + 1] = (UChar)(0xDC00u | (adj & 0x3FFu));
+    return pos + 2;
+}
+
+int32_t icu_bridge_regexp_str_prop_contains(
+    uint32_t sp_id, IcuBytesRo utf8_str, int32_t icase) {
+    if (!icu_internal_bytes_ro_valid(utf8_str) || utf8_str.len <= 0 || utf8_str.len > 64) {
+        return 0;
+    }
+    const IcuApi *api = icu_internal_api();
+    const void   *set = icu_get_str_prop_set(sp_id);
+    if (!api->loaded || set == NULL) {
+        return 0;
+    }
+    UChar   u16[32];
+    int32_t u16_len = 0;
+    int64_t pos     = 0;
+    while (pos < utf8_str.len) {
+        int64_t  next_p = pos;
+        uint32_t cp     = icu_decode_utf8_cp_fwd(utf8_str.data, utf8_str.len, pos, &next_p);
+        u16_len         = icu_append_cp_u16(u16, u16_len, 32, cp);
+        if (u16_len < 0) {
+            return 0;
+        }
+        pos = next_p;
+    }
+    return icu_str_prop_contains_u16(api, set, u16, u16_len, icase);
+}
+
+uint32_t icu_bridge_regexp_str_prop_lengths(
+    uint32_t sp_id, IcuBytesRo input, int64_t pos, int32_t backward, int32_t icase) {
+    if (!icu_internal_bytes_ro_valid(input) || sp_id >= (uint32_t)ICU_STR_PROP_COUNT) {
+        return 0u;
+    }
+    if (pos < 0 || pos > input.len) {
+        return 0u;
+    }
+    const IcuApi *api = icu_internal_api();
+    const void   *set = icu_get_str_prop_set(sp_id);
+    if (!api->loaded || set == NULL || api->uset_contains == NULL) {
+        return 0u;
+    }
+    int32_t max_cps = k_str_prop_max_cps[sp_id];
+    uint32_t mask   = 0u;
+
+    if (backward == 0) {
+        if (pos >= input.len) {
+            return 0u;
+        }
+        // Fast reject plain ASCII bytes that can never start any Emoji sequence.
+        uint8_t b0 = input.data[pos];
+        if (b0 < 0x80u && b0 != '#' && b0 != '*' && !(b0 >= '0' && b0 <= '9')) {
+            return 0u;
+        }
+        UChar   u16[32];
+        int32_t u16_len = 0;
+        int64_t cur     = pos;
+        for (int32_t k = 1; k <= max_cps && cur < input.len; k++) {
+            int64_t  next_p = cur;
+            uint32_t cp     = icu_decode_utf8_cp_fwd(input.data, input.len, cur, &next_p);
+            int32_t  nlen   = icu_append_cp_u16(u16, u16_len, 32, cp);
+            if (nlen < 0) {
+                break;
+            }
+            u16_len = nlen;
+            cur     = next_p;
+            int hit = 0;
+            if (k == 1) {
+                hit = api->uset_contains(set, (int32_t)cp) ? 1 : 0;
+                if (!hit && icase && api->u_toupper != NULL) {
+                    int32_t uc = api->u_toupper((int32_t)cp);
+                    if (uc != (int32_t)cp) {
+                        hit = api->uset_contains(set, uc) ? 1 : 0;
+                    }
+                }
+            } else {
+                hit = icu_str_prop_contains_u16(api, set, u16, u16_len, icase);
+            }
+            if (hit) {
+                mask |= (1u << (uint32_t)k);
+            }
+        }
+        return mask;
+    }
+
+    if (pos <= 0) {
+        return 0u;
+    }
+    uint32_t rev_cps[16];
+    int32_t  n_cps = 0;
+    int64_t  cur   = pos;
+    while (n_cps < max_cps && n_cps < 16 && cur > 0) {
+        int64_t prev_p = cur;
+        rev_cps[n_cps] = icu_decode_utf8_cp_bwd(input.data, input.len, cur, &prev_p);
+        n_cps += 1;
+        cur = prev_p;
+    }
+    UChar   u16[32];
+    int32_t cp_u16_start[16];
+    int32_t total_u16 = 0;
+    for (int32_t i = 0; i < n_cps; i++) {
+        cp_u16_start[i] = total_u16;
+        uint32_t cp     = rev_cps[n_cps - 1 - i];
+        int32_t  nlen   = icu_append_cp_u16(u16, total_u16, 32, cp);
+        if (nlen < 0) {
+            // Trim oldest code points so suffixes still fit.
+            n_cps = i;
+            break;
+        }
+        total_u16 = nlen;
+    }
+    // Re-encode from the rightmost code points if trimmed, or directly test suffixes.
+    for (int32_t k = 1; k <= n_cps; k++) {
+        int hit = 0;
+        if (k == 1) {
+            uint32_t cp = rev_cps[0];
+            hit         = api->uset_contains(set, (int32_t)cp) ? 1 : 0;
+            if (!hit && icase && api->u_toupper != NULL) {
+                int32_t uc = api->u_toupper((int32_t)cp);
+                if (uc != (int32_t)cp) {
+                    hit = api->uset_contains(set, uc) ? 1 : 0;
+                }
+            }
+        } else {
+            int32_t off = cp_u16_start[n_cps - k];
+            hit         = icu_str_prop_contains_u16(api, set, u16 + off, total_u16 - off, icase);
+        }
+        if (hit) {
+            mask |= (1u << (uint32_t)k);
+        }
+    }
+    return mask;
+}
+
+uint32_t icu_bridge_fold_case(uint32_t cp) {
+    if (cp < 0x80u) {
+        return (cp >= 'A' && cp <= 'Z') ? (cp + 32u) : cp;
+    }
+    if (cp > 0x10FFFFu) {
+        return cp;
+    }
+    const IcuApi *api = icu_internal_api();
+    if (!api->loaded || api->u_foldCase == NULL) {
+        return cp;
+    }
+    return (uint32_t)api->u_foldCase((int32_t)cp, 0u);
+}
+
+int32_t icu_bridge_is_id_start(uint32_t cp) {
+    if (cp < 0x80u) {
+        return ((cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z') ||
+                cp == '_' || cp == '$') ? 1 : 0;
+    }
+    if (cp > 0x10FFFFu) {
+        return 0;
+    }
+    const IcuApi *api = icu_internal_api();
+    if (!api->loaded || api->u_hasBinaryProperty == NULL || api->prop_id_start < 0) {
+        return 0;
+    }
+    return api->u_hasBinaryProperty((int32_t)cp, api->prop_id_start) ? 1 : 0;
+}
+
+int32_t icu_bridge_is_id_continue(uint32_t cp) {
+    if (cp < 0x80u) {
+        return ((cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z') ||
+                (cp >= '0' && cp <= '9') || cp == '_' || cp == '$') ? 1 : 0;
+    }
+    if (cp == 0x200Cu || cp == 0x200Du) {
+        return 1;
+    }
+    if (cp > 0x10FFFFu) {
+        return 0;
+    }
+    const IcuApi *api = icu_internal_api();
+    if (!api->loaded || api->u_hasBinaryProperty == NULL || api->prop_id_continue < 0) {
+        return 0;
+    }
+    return api->u_hasBinaryProperty((int32_t)cp, api->prop_id_continue) ? 1 : 0;
 }

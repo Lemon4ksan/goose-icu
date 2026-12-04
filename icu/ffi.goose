@@ -373,3 +373,31 @@ extern fn native_to_lower(
     dst:     u8[:],
     out_len: i64&,
 ) -> i32 = "icu_bridge_to_lower";
+
+extern fn native_regexp_prop_lookup(
+    expr:          const u8[:],
+    allow_strings: i32,
+    out_kind:      u8&,
+    out_val:       u32&,
+) -> i32 = "icu_bridge_regexp_prop_lookup";
+extern fn native_regexp_prop_match(
+    kind:        u8,
+    val:         u32,
+    cp:          u32,
+    match_flags: u8,
+) -> i32 = "icu_bridge_regexp_prop_match";
+extern fn native_regexp_str_prop_contains(
+    sp_id:    u32,
+    utf8_str: const u8[:],
+    icase:    i32,
+) -> i32 = "icu_bridge_regexp_str_prop_contains";
+extern fn native_regexp_str_prop_lengths(
+    sp_id:    u32,
+    input:    const u8[:],
+    pos:      i64,
+    backward: i32,
+    icase:    i32,
+) -> u32 = "icu_bridge_regexp_str_prop_lengths";
+extern fn native_fold_case(cp: u32) -> u32 = "icu_bridge_fold_case";
+extern fn native_is_id_start(cp: u32) -> i32 = "icu_bridge_is_id_start";
+extern fn native_is_id_continue(cp: u32) -> i32 = "icu_bridge_is_id_continue";
