@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/Lemon4ksan/goose-icu/compare/v0.1.0...v0.2.0) (2026-12-04)
+
+
+### Features
+
+* **unicode:** add System ICU Unicode property escapes, /v properties of strings, case folding, and ID_Start/ID_Continue ([efbbb2a](https://github.com/Lemon4ksan/goose-icu/commit/efbbb2abb3c2ff73b398e745dfe4e02fcb358740))
+
 ## 0.1.0 (2026-12-02)
 
 
