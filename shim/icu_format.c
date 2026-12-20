@@ -872,12 +872,11 @@ int32_t icu_bridge_number_format_open(
 
 void icu_bridge_number_format_close(uint32_t handle) {
     const IcuApi         *api = icu_internal_api();
-    IcuNumberFormatState *st  = (IcuNumberFormatState *)icu_internal_handle_get(
+    IcuNumberFormatState *st  = (IcuNumberFormatState *)icu_internal_handle_take(
         handle, ICU_KIND_NUMBER_FORMAT);
     if (st == NULL) {
         return;
     }
-    icu_internal_handle_free(handle, ICU_KIND_NUMBER_FORMAT);
     if (st->urnf != NULL && api->unumrf_close != NULL) {
         api->unumrf_close(st->urnf);
     }
@@ -1494,12 +1493,11 @@ int32_t icu_bridge_datetime_open(
 
 void icu_bridge_datetime_close(uint32_t handle) {
     const IcuApi     *api = icu_internal_api();
-    IcuDateTimeState *st  = (IcuDateTimeState *)icu_internal_handle_get(
+    IcuDateTimeState *st  = (IcuDateTimeState *)icu_internal_handle_take(
         handle, ICU_KIND_DATETIME_FORMAT);
     if (st == NULL) {
         return;
     }
-    icu_internal_handle_free(handle, ICU_KIND_DATETIME_FORMAT);
     if (st->udtitv != NULL && api->udtitvfmt_close != NULL) {
         api->udtitvfmt_close(st->udtitv);
     }
@@ -1881,12 +1879,11 @@ int32_t icu_bridge_plural_rules_open(
 
 void icu_bridge_plural_rules_close(uint32_t handle) {
     const IcuApi        *api = icu_internal_api();
-    IcuPluralRulesState *st  = (IcuPluralRulesState *)icu_internal_handle_get(
+    IcuPluralRulesState *st  = (IcuPluralRulesState *)icu_internal_handle_take(
         handle, ICU_KIND_PLURAL_RULES);
     if (st == NULL) {
         return;
     }
-    icu_internal_handle_free(handle, ICU_KIND_PLURAL_RULES);
     if (st->pr != NULL && api->uplrules_close != NULL) {
         api->uplrules_close(st->pr);
     }
@@ -2197,12 +2194,11 @@ int32_t icu_bridge_relative_time_open(
 
 void icu_bridge_relative_time_close(uint32_t handle) {
     const IcuApi         *api = icu_internal_api();
-    IcuRelativeTimeState *st  = (IcuRelativeTimeState *)icu_internal_handle_get(
+    IcuRelativeTimeState *st  = (IcuRelativeTimeState *)icu_internal_handle_take(
         handle, ICU_KIND_RELATIVE_TIME);
     if (st == NULL) {
         return;
     }
-    icu_internal_handle_free(handle, ICU_KIND_RELATIVE_TIME);
     if (st->rf != NULL && api->ureldatefmt_close != NULL) {
         api->ureldatefmt_close(st->rf);
     }
@@ -2344,11 +2340,10 @@ int32_t icu_bridge_list_format_open(
 
 void icu_bridge_list_format_close(uint32_t handle) {
     const IcuApi *api = icu_internal_api();
-    void         *lf  = icu_internal_handle_get(handle, ICU_KIND_LIST_FORMAT);
+    void         *lf  = icu_internal_handle_take(handle, ICU_KIND_LIST_FORMAT);
     if (lf == NULL) {
         return;
     }
-    icu_internal_handle_free(handle, ICU_KIND_LIST_FORMAT);
     if (api->ulistfmt_close != NULL) {
         api->ulistfmt_close(lf);
     }
@@ -2610,12 +2605,11 @@ int32_t icu_bridge_display_names_open(
 
 void icu_bridge_display_names_close(uint32_t handle) {
     const IcuApi         *api = icu_internal_api();
-    IcuDisplayNamesState *st  = (IcuDisplayNamesState *)icu_internal_handle_get(
+    IcuDisplayNamesState *st  = (IcuDisplayNamesState *)icu_internal_handle_take(
         handle, ICU_KIND_DISPLAY_NAMES);
     if (st == NULL) {
         return;
     }
-    icu_internal_handle_free(handle, ICU_KIND_DISPLAY_NAMES);
     if (st->dtpg != NULL && api->udatpg_close != NULL) {
         api->udatpg_close(st->dtpg);
     }

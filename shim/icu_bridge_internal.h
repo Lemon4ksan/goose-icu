@@ -748,7 +748,7 @@ int           icu_internal_parts_rw_valid(IcuFormatPartsRw s);
 
 uint32_t icu_internal_handle_alloc(int kind, void *ptr);
 void    *icu_internal_handle_get(uint32_t handle, int expected_kind);
-void     icu_internal_handle_free(uint32_t handle, int expected_kind);
+void    *icu_internal_handle_take(uint32_t handle, int expected_kind);
 
 int32_t icu_internal_parse_locale(
     IcuBytesRo tag, char *out_loc, size_t cap, int allow_empty);
