@@ -32,6 +32,10 @@ jobs:
         run: |
           python tools/licensing.py --check
 
+      - name: Check docs/internals.md logbook
+        run: |
+          python tools/logbook.py --check
+
       - name: Install Goose and verify formatting
         run: |
           sudo apt-get update
