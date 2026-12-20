@@ -30,16 +30,18 @@ if [ -n "$STAGED_C" ]; then
     fi
     if command -v "$CC_BIN" >/dev/null 2>&1; then
         echo "[pre-commit] Compiling staged C11 shims with $CC_BIN..."
-        TMP_OBJ="${TMPDIR:-/tmp}/goose_icu_precommit.o"
+        TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/goose_icu_precommit.XXXXXX")
+        trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
+        TMP_OBJ="$TMP_DIR/precommit.o"
         for f in $STAGED_C; do
             if [ -f "$f" ]; then
                 if ! "$CC_BIN" -std=c11 -O2 -Wall -Wextra -Werror -c "$f" -o "$TMP_OBJ"; then
-                    rm -f "$TMP_OBJ"
                     exit 1
                 fi
             fi
         done
-        rm -f "$TMP_OBJ"
+        rm -rf "$TMP_DIR"
+        trap - EXIT HUP INT TERM
     fi
 fi
 

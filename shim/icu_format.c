@@ -289,6 +289,8 @@ static int32_t emit_normalized_parts(
     }
 
     // Pass 3: paint fine fields (UNUM_GROUPING_SEPARATOR_FIELD overrides UNUM_INTEGER_FIELD).
+    // Invariant(file:shim/icu_format.c#L291): grouping separator field 6 must run after coarse integer spans.
+    // Cost: integer spans overwrite group separators in normalized FormatPart output.
     if (mode == 0 || mode == 2) {
         for (size_t s = 0; s < span_count; s++) {
             if (spans[s].category != ICU_UFIELD_CATEGORY_NUMBER || spans[s].field != 6) {
@@ -531,6 +533,8 @@ static int32_t build_number_skeleton_v3(
     memset(sb, 0, sizeof(*sb));
 
     // Style: 0=Decimal, 1=Currency, 2=Percent, 3=Unit
+    // Defense(skeleton-injection): reject non-alpha currency, non-alnum unit, and non-alnum numsys bytes.
+    // Cost: whitespace or slashes inject unintended ICU number skeleton directives.
     if (style == 1) {
         if (!icu_internal_bytes_ro_valid(currency) || currency.len != 3) {
             return ICU_ERR_INVALID_ARG;
@@ -711,8 +715,8 @@ static int32_t build_number_skeleton_v3(
     if (rounding_mode < 0 || rounding_mode > 8) {
         return ICU_ERR_INVALID_ARG;
     }
-    // Always emit the rounding mode explicitly because ICU defaults to half-even,
-    // whereas ECMA-402 defaults to halfExpand (rounding-mode-half-up).
+    // Quirk(ICU): always emit rounding mode because ICU defaults to half-even, not ECMA-402 halfExpand.
+    // Cost: omitting the token causes silent rounding drift on exact .5 ties.
     skel_append_cstr(sb, k_rmodes[rounding_mode]);
 
     // Sign display + currency_sign (0=Standard, 1=Accounting)
@@ -2054,7 +2058,8 @@ static int locale_lang_is(const char *loc, const char *lang) {
     return loc[n] == '\0' || loc[n] == '_' || loc[n] == '-' || loc[n] == '@';
 }
 
-// CLDR pluralRanges fallback when running on ICU < 73 (e.g. Windows ICU 72.1).
+// Quirk(ICU<73): Windows ICU 72.1 lacks uplrules_selectForRange, requiring CLDR pluralRanges fallback.
+// Cost: range plurals such as 0-1 items return the wrong category on Windows.
 static int32_t cldr_plural_range_fallback(
     const char *loc, int32_t start_cat, int32_t end_cat) {
     // Languages where (other, one) -> other per CLDR pluralRanges.xml:
@@ -2848,8 +2853,8 @@ int32_t icu_bridge_display_names_of(
         if (u16 != stack_u16) {
             free(u16);
         }
-        // Under UDISPCTX_NO_SUBSTITUTE, ICU signals missing display name with
-        // U_ILLEGAL_ARGUMENT_ERROR (1); return (0, Ok) to denote fallback:"none".
+        // Quirk(ICU): UDISPCTX_NO_SUBSTITUTE returns U_ILLEGAL_ARGUMENT_ERROR (1) for missing names.
+        // Cost: fallback "none" queries fail with Internal instead of returning empty output.
         if (st->fallback_none && ec == 1) {
             *out_len = 0;
             return ICU_ERR_OK;

@@ -90,6 +90,8 @@ extern fn native_collator_compare(
     out_cmp: i32&,
 ) -> i32 = "icu_bridge_collator_compare";
 
+// Invariant(file:shim/icu_format.c#L769): 21-param C ABI must match icu_bridge_number_format_open_v3 argument order.
+// Cost: mismatched field order or types corrupts number skeletons and handles.
 extern fn native_number_format_open_v3(
     locale:                 const u8[:],
     style:                  i32,
@@ -294,6 +296,8 @@ extern fn native_list_format_open(
     out_handle: u32&,
 ) -> i32 = "icu_bridge_list_format_open";
 extern fn native_list_format_close(handle: u32) = "icu_bridge_list_format_close";
+// Defense(abi-bounds): C bridge verifies packed length sums and enforces ICU_MAX_LIST_ITEMS (1024).
+// Cost: negative or overflowing lengths cause out-of-bounds reads during UTF-16 unpacking.
 extern fn native_list_format_packed(
     handle:       u32,
     packed_items: const u8[:],
@@ -391,6 +395,8 @@ extern fn native_regexp_str_prop_contains(
     utf8_str: const u8[:],
     icase:    i32,
 ) -> i32 = "icu_bridge_regexp_str_prop_contains";
+// Invariant(file:shim/icu_bridge.c#L2789): return bitmask sets bit k for each matching length k in 1..16 code points.
+// Cost: misinterpreting bit offsets breaks ECMA-262 RegExp /v string property matching.
 extern fn native_regexp_str_prop_lengths(
     sp_id:    u32,
     input:    const u8[:],

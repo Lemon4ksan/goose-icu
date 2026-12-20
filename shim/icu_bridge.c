@@ -71,6 +71,8 @@ static void *icu_resolve_sym(IcuLibHandle lib, const char *base_name) {
         }                                                            \
     } while (0)
 
+// Quirk(Linux-ICU): distros ship versioned libicuuc.so.N and _N symbols without unversioned names.
+// Cost: dlopen or dlsym fails on stock Linux systems without descending suffix probing.
 static void icu_detect_suffix(void) {
     g_api.sym_suffix[0] = '\0';
     if (icu_raw_sym(g_api.lib_uc, "u_getVersion") != NULL) {
@@ -369,6 +371,8 @@ typedef struct {
     uint8_t  in_use;
 } IcuHandleSlot;
 
+// Invariant(single-thread): g_handles has no mutex or atomic guards around alloc, get, or free.
+// Cost: concurrent multi-threaded handle use causes data races and use-after-free.
 static IcuHandleSlot g_handles[ICU_MAX_HANDLES];
 
 uint32_t icu_internal_handle_alloc(int kind, void *ptr) {
@@ -433,6 +437,8 @@ void icu_internal_handle_free(uint32_t handle, int expected_kind) {
 // Slice validation, locale parsing, and UTF-8 <-> UTF-16 helpers
 // ============================================================================
 
+// Defense(slice-abi): reject negative len and NULL pointer with len > 0 across the C ABI boundary.
+// Cost: malformed slices trigger undefined behavior or segfaults inside memcpy and ICU calls.
 int icu_internal_bytes_ro_valid(IcuBytesRo s) {
     if (s.len < 0) {
         return 0;
@@ -2043,9 +2049,8 @@ typedef struct {
     const char *canonical;
 } IcuBinPropEntry;
 
-// Exact ECMA-262 Table 66 Binary Unicode Properties and their aliases.
-// Non-ECMA properties (Age, Block, Composition_Exclusion, Other_*, etc.) are
-// intentionally excluded so RegExp compilation rejects them with SyntaxError.
+// Defense(ecma262-allowlist): restrict lookups to ECMA-262 Table 66 binary properties only.
+// Cost: ICU-only properties like Age or Block bypass RegExp SyntaxError checks.
 static const IcuBinPropEntry k_ecma_bin_props[] = {
     {"ASCII_Hex_Digit",              "ASCII_Hex_Digit"},
     {"AHex",                         "ASCII_Hex_Digit"},
@@ -2165,6 +2170,8 @@ static const int32_t k_str_prop_max_cps[ICU_STR_PROP_COUNT] = {
 };
 
 static void   *g_str_prop_sets[ICU_STR_PROP_COUNT];
+// Invariant(single-thread): g_script_valid_cache is read and written without atomics or locks.
+// Cost: concurrent property lookups race while populating cached script validity flags.
 static uint8_t g_script_valid_cache[512];
 
 #ifdef _WIN32
@@ -2596,6 +2603,8 @@ static int icu_str_prop_contains_u16(
     return api->uset_containsString(set, up, len) ? 1 : 0;
 }
 
+// Quirk(WTF-8): permits encoded surrogates 0xD800..0xDFFF so adjacent pairs combine, leaving lone surrogates passable.
+// Cost: callers expecting strict UTF-8 may receive unpaired surrogate code points.
 static uint32_t icu_decode_utf8_cp_fwd(
     const uint8_t *data, int64_t len, int64_t pos, int64_t *out_next) {
     uint32_t b0 = data[pos];
@@ -2744,6 +2753,9 @@ uint32_t icu_bridge_regexp_str_prop_lengths(
         if (pos >= input.len) {
             return 0u;
         }
+        // Invariant(file:shim/icu_bridge.c#L2158): Table 68 Emoji string properties only start with '#', '*', digits, or non-ASCII.
+        // Cost: adding an ASCII-led property without updating this filter causes missed matches.
+
         // Fast reject plain ASCII bytes that can never start any Emoji sequence.
         uint8_t b0 = input.data[pos];
         if (b0 < 0x80u && b0 != '#' && b0 != '*' && !(b0 >= '0' && b0 <= '9')) {
