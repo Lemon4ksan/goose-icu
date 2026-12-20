@@ -8,6 +8,9 @@
 
 #include "icu_bridge_internal.h"
 #include <stdio.h>
+#ifndef _WIN32
+#include <pthread.h>
+#endif
 
 // ============================================================================
 // Dynamic loader and one-time initialization
@@ -361,6 +364,30 @@ const IcuApi *icu_internal_api(void) {
 }
 
 // ============================================================================
+// Cross-platform static mutex helper
+// ============================================================================
+
+#ifdef _WIN32
+typedef SRWLOCK IcuMutex;
+#define ICU_MUTEX_INIT SRWLOCK_INIT
+static void icu_mutex_lock(IcuMutex *m) {
+    AcquireSRWLockExclusive(m);
+}
+static void icu_mutex_unlock(IcuMutex *m) {
+    ReleaseSRWLockExclusive(m);
+}
+#else
+typedef pthread_mutex_t IcuMutex;
+#define ICU_MUTEX_INIT PTHREAD_MUTEX_INITIALIZER
+static void icu_mutex_lock(IcuMutex *m) {
+    pthread_mutex_lock(m);
+}
+static void icu_mutex_unlock(IcuMutex *m) {
+    pthread_mutex_unlock(m);
+}
+#endif
+
+// ============================================================================
 // Generational handle pool: handle = (gen << 16) | (slot + 1)
 // ============================================================================
 
@@ -371,14 +398,17 @@ typedef struct {
     uint8_t  in_use;
 } IcuHandleSlot;
 
-// Invariant(single-thread): g_handles has no mutex or atomic guards around alloc, get, or free.
+// Defense(handles-lock): g_handles alloc, get, and free are serialized by g_handles_lock.
 // Cost: concurrent multi-threaded handle use causes data races and use-after-free.
 static IcuHandleSlot g_handles[ICU_MAX_HANDLES];
+static IcuMutex      g_handles_lock = ICU_MUTEX_INIT;
 
 uint32_t icu_internal_handle_alloc(int kind, void *ptr) {
     if (ptr == NULL || kind <= ICU_KIND_NONE) {
         return 0;
     }
+    uint32_t handle = 0;
+    icu_mutex_lock(&g_handles_lock);
     for (uint32_t i = 0; i < ICU_MAX_HANDLES; i++) {
         if (!g_handles[i].in_use) {
             uint16_t next_gen = (uint16_t)(g_handles[i].gen + 1u);
@@ -389,10 +419,12 @@ uint32_t icu_internal_handle_alloc(int kind, void *ptr) {
             g_handles[i].gen    = next_gen;
             g_handles[i].kind   = (uint8_t)kind;
             g_handles[i].in_use = 1;
-            return ((uint32_t)next_gen << 16) | (i + 1u);
+            handle              = ((uint32_t)next_gen << 16) | (i + 1u);
+            break;
         }
     }
-    return 0;
+    icu_mutex_unlock(&g_handles_lock);
+    return handle;
 }
 
 void *icu_internal_handle_get(uint32_t handle, int expected_kind) {
@@ -404,33 +436,40 @@ void *icu_internal_handle_get(uint32_t handle, int expected_kind) {
     if (idx == 0u || idx > ICU_MAX_HANDLES || gen == 0u) {
         return NULL;
     }
+    icu_mutex_lock(&g_handles_lock);
     IcuHandleSlot *slot = &g_handles[idx - 1u];
-    if (!slot->in_use || slot->gen != gen || slot->kind != (uint8_t)expected_kind) {
-        return NULL;
+    void          *ptr  = NULL;
+    if (slot->in_use && slot->gen == gen && slot->kind == (uint8_t)expected_kind) {
+        ptr = slot->ptr;
     }
-    return slot->ptr;
+    icu_mutex_unlock(&g_handles_lock);
+    return ptr;
 }
 
-void icu_internal_handle_free(uint32_t handle, int expected_kind) {
+void *icu_internal_handle_take(uint32_t handle, int expected_kind) {
     if (handle == 0u) {
-        return;
+        return NULL;
     }
     uint32_t idx = (handle & 0xFFFFu);
     uint16_t gen = (uint16_t)(handle >> 16);
     if (idx == 0u || idx > ICU_MAX_HANDLES || gen == 0u) {
-        return;
+        return NULL;
     }
+    icu_mutex_lock(&g_handles_lock);
     IcuHandleSlot *slot = &g_handles[idx - 1u];
-    if (!slot->in_use || slot->gen != gen || slot->kind != (uint8_t)expected_kind) {
-        return;
+    void          *ptr  = NULL;
+    if (slot->in_use && slot->gen == gen && slot->kind == (uint8_t)expected_kind) {
+        ptr          = slot->ptr;
+        slot->ptr    = NULL;
+        slot->kind   = ICU_KIND_NONE;
+        slot->in_use = 0;
+        slot->gen    = (uint16_t)(slot->gen + 1u);
+        if (slot->gen == 0u) {
+            slot->gen = 1u;
+        }
     }
-    slot->ptr    = NULL;
-    slot->kind   = ICU_KIND_NONE;
-    slot->in_use = 0;
-    slot->gen    = (uint16_t)(slot->gen + 1u);
-    if (slot->gen == 0u) {
-        slot->gen = 1u;
-    }
+    icu_mutex_unlock(&g_handles_lock);
+    return ptr;
 }
 
 // ============================================================================
@@ -1566,11 +1605,10 @@ int32_t icu_bridge_collator_open(
 
 void icu_bridge_collator_close(uint32_t handle) {
     const IcuApi *api  = icu_internal_api();
-    void         *coll = icu_internal_handle_get(handle, ICU_KIND_COLLATOR);
+    void         *coll = icu_internal_handle_take(handle, ICU_KIND_COLLATOR);
     if (coll == NULL) {
         return;
     }
-    icu_internal_handle_free(handle, ICU_KIND_COLLATOR);
     if (api->ucol_close != NULL) {
         api->ucol_close(coll);
     }
@@ -1686,12 +1724,11 @@ int32_t icu_bridge_segmenter_open(
 
 void icu_bridge_segmenter_close(uint32_t handle) {
     const IcuApi      *api = icu_internal_api();
-    IcuSegmenterState *st  = (IcuSegmenterState *)icu_internal_handle_get(
+    IcuSegmenterState *st  = (IcuSegmenterState *)icu_internal_handle_take(
         handle, ICU_KIND_SEGMENTER);
     if (st == NULL) {
         return;
     }
-    icu_internal_handle_free(handle, ICU_KIND_SEGMENTER);
     if (st->bi != NULL && api->ubrk_close != NULL) {
         api->ubrk_close(st->bi);
     }
@@ -2169,10 +2206,11 @@ static const int32_t k_str_prop_max_cps[ICU_STR_PROP_COUNT] = {
     2, 3, 2, 2, 7, 16, 16
 };
 
-static void   *g_str_prop_sets[ICU_STR_PROP_COUNT];
-// Invariant(single-thread): g_script_valid_cache is read and written without atomics or locks.
+static void    *g_str_prop_sets[ICU_STR_PROP_COUNT];
+// Defense(script-cache-lock): g_script_valid_cache reads and writes are serialized by g_script_cache_lock.
 // Cost: concurrent property lookups race while populating cached script validity flags.
-static uint8_t g_script_valid_cache[512];
+static uint8_t  g_script_valid_cache[512];
+static IcuMutex g_script_cache_lock = ICU_MUTEX_INIT;
 
 #ifdef _WIN32
 static INIT_ONCE g_str_prop_once = INIT_ONCE_STATIC_INIT;
@@ -2254,8 +2292,13 @@ static int icu_script_has_codepoints(const IcuApi *api, int32_t sc) {
     if (sc < 0) {
         return 0;
     }
-    if (sc < 512 && g_script_valid_cache[sc] != 0) {
-        return g_script_valid_cache[sc] == 2;
+    if (sc < 512) {
+        icu_mutex_lock(&g_script_cache_lock);
+        uint8_t cached = g_script_valid_cache[sc];
+        icu_mutex_unlock(&g_script_cache_lock);
+        if (cached != 0) {
+            return cached == 2u;
+        }
     }
     if (api->uset_openEmpty == NULL || api->uset_applyIntPropertyValue == NULL ||
         api->uset_size == NULL || api->uset_close == NULL || api->prop_script < 0) {
@@ -2270,7 +2313,9 @@ static int icu_script_has_codepoints(const IcuApi *api, int32_t sc) {
     int valid = (ICU_U_SUCCESS(ec) && api->uset_size(u) > 0) ? 1 : 0;
     api->uset_close(u);
     if (sc < 512) {
+        icu_mutex_lock(&g_script_cache_lock);
         g_script_valid_cache[sc] = valid ? 2u : 1u;
+        icu_mutex_unlock(&g_script_cache_lock);
     }
     return valid;
 }
@@ -2603,9 +2648,7 @@ static int icu_str_prop_contains_u16(
     return api->uset_containsString(set, up, len) ? 1 : 0;
 }
 
-// Quirk(WTF-8): permits encoded surrogates 0xD800..0xDFFF so adjacent pairs combine, leaving lone surrogates passable.
-// Cost: callers expecting strict UTF-8 may receive unpaired surrogate code points.
-static uint32_t icu_decode_utf8_cp_fwd(
+static uint32_t icu_decode_utf8_unit_fwd(
     const uint8_t *data, int64_t len, int64_t pos, int64_t *out_next) {
     uint32_t b0 = data[pos];
     if (b0 < 0x80u) {
@@ -2646,16 +2689,27 @@ static uint32_t icu_decode_utf8_cp_fwd(
             }
         }
     }
-    // Combine WTF-8 surrogate pairs in Unicode mode.
-    if (cp >= 0xD800u && cp <= 0xDBFFu && pos + step < len) {
-        int64_t  next2 = pos + step;
-        uint32_t lo    = icu_decode_utf8_cp_fwd(data, len, pos + step, &next2);
+    *out_next = pos + step;
+    return cp;
+}
+
+// Quirk(WTF-8): permits encoded surrogates 0xD800..0xDFFF so adjacent pairs combine non-recursively, leaving lone surrogates passable.
+// Cost: callers expecting strict UTF-8 may receive unpaired surrogate code points.
+static uint32_t icu_decode_utf8_cp_fwd(
+    const uint8_t *data, int64_t len, int64_t pos, int64_t *out_next) {
+    int64_t  next1 = pos;
+    uint32_t cp    = icu_decode_utf8_unit_fwd(data, len, pos, &next1);
+    // Combine WTF-8 surrogate pairs in Unicode mode without recursion: a
+    // following combined pair yields >= 0x10000, never a trailing surrogate.
+    if (cp >= 0xD800u && cp <= 0xDBFFu && next1 < len) {
+        int64_t  next2 = next1;
+        uint32_t lo    = icu_decode_utf8_unit_fwd(data, len, next1, &next2);
         if (lo >= 0xDC00u && lo <= 0xDFFFu) {
             *out_next = next2;
             return 0x10000u + ((cp - 0xD800u) << 10) + (lo - 0xDC00u);
         }
     }
-    *out_next = pos + step;
+    *out_next = next1;
     return cp;
 }
 
@@ -2753,7 +2807,7 @@ uint32_t icu_bridge_regexp_str_prop_lengths(
         if (pos >= input.len) {
             return 0u;
         }
-        // Invariant(file:shim/icu_bridge.c#L2158): Table 68 Emoji string properties only start with '#', '*', digits, or non-ASCII.
+        // Invariant(file:shim/icu_bridge.c#L2195): Table 68 Emoji string properties only start with '#', '*', digits, or non-ASCII.
         // Cost: adding an ASCII-led property without updating this filter causes missed matches.
 
         // Fast reject plain ASCII bytes that can never start any Emoji sequence.
