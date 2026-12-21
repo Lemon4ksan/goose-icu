@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/Lemon4ksan/goose-icu/compare/v0.2.0...v0.3.0) (2026-12-21)
+
+
+### Features
+
+* add kernel/ vertical slice, logbook docs, AGENTS.md, and harness fixes ([#3](https://github.com/Lemon4ksan/goose-icu/issues/3)) ([f81936e](https://github.com/Lemon4ksan/goose-icu/commit/f81936ed63b562636eb0b9fe40fcffb145ff325c))
+
+
+### Bug Fixes
+
+* **shim:** guard handle pool and script cache with mutexes and remove UTF-8 recursion ([#4](https://github.com/Lemon4ksan/goose-icu/issues/4)) ([d1ebedf](https://github.com/Lemon4ksan/goose-icu/commit/d1ebedf99d72e5bc24503dcde295817e8a8d4af4))
+
 ## [0.2.0](https://github.com/Lemon4ksan/goose-icu/compare/v0.1.0...v0.2.0) (2026-12-04)
 
 
